@@ -1420,16 +1420,29 @@ function updateCamera(dt) {
 /* Olas en capas ELIMINADAS 2026-12-04 (Bro: se veían feas). El mar queda
    solo con el degradado, los brillos de neón, las corrientes y las motitas. */
 /* Corrientes marinas animadas: bandas de color que fluyen por el agua */
+/* Corrientes (muestra 3 elegida por Bro, 2026-12-04, intensidad MEDIA):
+   líneas de color que fluyen como corrientes marinas y dejan estela.
+   6 corrientes (cian, violeta, verde, magenta); la onda viaja en
+   horizontal y el degradado a lo largo de la línea hace la estela
+   (cabeza brillante, cola que se desvanece). Van ancladas a la cámara
+   para que siempre se vean igual en todo el mar: no sirven para
+   orientarse, solo dan movimiento. */
 function drawCurrents(vw, vh) {
   const t = G.time;
-  const cols = ['rgba(0,243,255,0.08)', 'rgba(181,55,242,0.08)', 'rgba(55,255,157,0.06)', 'rgba(255,42,109,0.06)'];
-  for (let i = 0; i < 4; i++) {
-    ctx.strokeStyle = cols[i]; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    const yBase = G.camera.y + ((i * 420 + t * (14 + i * 5)) % (vh + 420)) - 210;
+  const cols = ['0,243,255', '181,55,242', '55,255,157', '255,60,172', '0,243,255', '181,55,242'];
+  const x0 = G.camera.x - 40, x1 = G.camera.x + vw + 40;
+  for (let i = 0; i < 6; i++) {
+    const yBase = G.camera.y + ((i * 277 + t * (10 + i * 3)) % (vh + 300)) - 150;
+    const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+    grad.addColorStop(0, 'rgba(' + cols[i] + ',0)');
+    grad.addColorStop(0.3, 'rgba(' + cols[i] + ',0.15)');
+    grad.addColorStop(0.7, 'rgba(' + cols[i] + ',0.15)');
+    grad.addColorStop(1, 'rgba(' + cols[i] + ',0)');
+    ctx.strokeStyle = grad; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let x = G.camera.x - 30; x <= G.camera.x + vw + 30; x += 30) {
-      const y = yBase + Math.sin(x * 0.008 + t * 0.7 + i * 2.1) * 16;
-      if (x === G.camera.x - 30) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    for (let x = x0; x <= x1; x += 24) {
+      const y = yBase + Math.sin(x * 0.006 + t * (0.9 + i * 0.12) + i * 2.1) * 18;
+      if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
