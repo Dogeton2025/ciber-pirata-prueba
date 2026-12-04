@@ -136,9 +136,10 @@
   #touchUI { display:none; }
   body.touch #touchUI { display:block; }
   #joystick { position:fixed; left:18px; bottom:20px; width:120px; height:120px; z-index:22;
-    border-radius:50%; background:rgba(0,243,255,.08); border:2px solid rgba(0,243,255,.45); }
+    border-radius:50%; background:rgba(0,243,255,.14); border:2px solid rgba(0,243,255,.75);
+    box-shadow:0 0 18px rgba(0,243,255,.35), inset 0 0 18px rgba(0,243,255,.12); }
   #joyKnob { position:absolute; left:38px; top:38px; width:44px; height:44px; border-radius:50%;
-    background:rgba(0,243,255,.35); border:2px solid #00f3ff; box-shadow:0 0 14px rgba(0,243,255,.6); }
+    background:rgba(0,243,255,.55); border:2px solid #00f3ff; box-shadow:0 0 14px rgba(0,243,255,.8); }
   .touch-btn { position:fixed; z-index:22; width:74px; height:74px; border-radius:50%;
     font-weight:800; font-size:12px; letter-spacing:1px; color:#04121f;
     background:radial-gradient(circle at 35% 30%, #ffe27a, #ff9d00);
@@ -195,7 +196,14 @@
   .btn-ghost { background:transparent; color:#8fd8ff; border:1px solid rgba(0,243,255,.45);
     border-radius:10px; padding:11px 16px; font-weight:800; letter-spacing:1px; font-size:13px; }
   .hidden { display:none !important; }
-  @media (max-width:760px) {
+  /* FIX 2026-12-04: el corte era solo max-width:760px, pero Bro lo
+     probaba en 832x400 (DevTools Responsive). A 832 px de ancho el
+     HUD compacto NO se activaba y seguía en 2 filas tapando media
+     pantalla, y con solo 400 px de alto los botones de la derecha
+     (QUEMAR MONEDA a bottom:292px) caían encima del HUD. Por eso
+     el compacto ahora se activa también por ancho hasta 900px y
+     por alto corto (pantalla apaisada / móvil en horizontal). */
+  @media (max-width:900px), (max-height:560px) {
     /* HUD compacto en móvil: antes envolvía 4-5 filas y tapaba casi
        toda la pantalla. Ahora solo se ven Billetera, Velocidad,
        Bodega y vida; el resto (Capitán, Cofres, Fondo, Lluvia,
@@ -219,4 +227,20 @@
     #joyKnob { width:48px; height:48px; left:42px; top:42px; }
     #audioBox { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); padding:4px 8px; }
     #audioBox input[type=range] { width:64px; }
+  }
+  /* Pantalla corta (apaisada, 400 px de alto como en tu captura):
+     el minimapa se esconde para liberar la esquina, y los botones
+     de la derecha se achican y se apilan sin tocar el HUD. Con el
+     HUD compacto (1 fila, ~60 px) ya no se solapan. */
+  @media (max-height:560px) {
+    #minimap { display:none !important; }
+    #burnBtn { bottom:214px !important; right:12px !important; width:60px !important; height:60px !important; font-size:9px !important; }
+    #boostBtn { width:64px !important; height:64px !important; bottom:144px !important; right:12px !important; font-size:10px !important; }
+    #fireBtn { width:64px !important; height:64px !important; right:12px !important; bottom:72px !important; }
+    #chestBtn { width:64px !important; height:64px !important; right:84px !important; bottom:8px !important; }
+    #joystick { width:110px !important; height:110px !important; left:12px !important; bottom:12px !important; }
+    #joyKnob { width:44px !important; height:44px !important; left:33px !important; top:33px !important; }
+    #toast { bottom:150px !important; }
+    #engineTag { top:110px !important; }
+    #monsterWarn { top:150px !important; }
   }
