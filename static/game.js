@@ -1821,7 +1821,7 @@ function updateHUD(dt) {
 
 /* ---- Retiro y botones del HUD ---- */
 el('withdrawBtn').addEventListener('click', () => { alert('Modo prueba: aquí abriría tu cartera de la web.'); });
-el('pirataBtn').addEventListener('click', () => { alert('Modo prueba: aquí volverías a la web.'); });
+el('pirataBtn').addEventListener('click', () => { window.open(PIRATA_COIN_WEB_URL || TELEGRAM_CHANNEL, '_blank', 'noopener'); });
 el('muteBtn').addEventListener('click', () => {
   AudioSys.muted = !AudioSys.muted;
   el('muteBtn').textContent = AudioSys.muted ? '🔇' : '🔊';
