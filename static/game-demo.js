@@ -14,13 +14,13 @@
     const t = now();
     for (const r of S.rains) if (r.exp <= t) for (const c of S.chests) if (c.rain === r.id && c.st === 'open') { c.st = 'expired'; S.fund += 1000; }
     S.rains = S.rains.filter((r) => r.exp > t);
-    if (S.fund >= 10000) {                                          // el Fondo del Mar llegó a $0.010: llueven 10 cofres
+    if (S.fund >= 10000) {                                          // el Fondo del Mar llegó a $0.010: llueven 3 cofres reales + 1 señuelo
       S.fund -= 10000; const id = S.rainId++;
-      S.rains.push({ id, at: t, exp: t + 120, decoys: Array.from({ length: 5 }, () => [rnd(250, 3750), rnd(250, 3750)]) });
-      for (let i = 0; i < 5; i++) S.chests.push({ id: S.nextId++, rain: id, x: rnd(250, 3750), y: rnd(250, 3750), st: 'open', at: 0 });
+      S.rains.push({ id, at: t, exp: t + 60, decoys: Array.from({ length: 1 }, () => [rnd(250, 3750), rnd(250, 3750)]) });
+      for (let i = 0; i < 3; i++) S.chests.push({ id: S.nextId++, rain: id, x: rnd(250, 3750), y: rnd(250, 3750), st: 'open', at: 0 });
     }
   }
-  setInterval(() => { S.fund += 1000; save(); }, 4000);              // simula tareas aprobadas en la web (≈ una lluvia cada 40 s)
+  setInterval(() => { S.fund += 1000; save(); }, 6000);              // simula tareas aprobadas en la web (≈ una lluvia cada 60 s)
   function state() {
     const t = now(); const gap = t - S.last;
     if (gap <= 20 && S.last) { S.play += gap; S.sess += gap; S.longest = Math.max(S.longest, S.sess); } else { S.sessions++; S.sess = 0; }

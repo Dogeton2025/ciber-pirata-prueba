@@ -266,8 +266,9 @@
      3) MÚSICA Y CAMPANA
      ============================================================ */
   const music = new Audio('static/audio/music.mp3');
-  music.loop = true; music.preload = 'none';
+  music.loop = true; music.preload = 'auto';   // se descarga al cargar la página para que esté lista al ZARPAR (con 'none' en conexiones lentas no arrancaba)
   music.addEventListener('ended', () => { music.currentTime = 0; music.play().catch(() => {}); });   // bucle de respaldo
+  music.addEventListener('error', () => { if (typeof toast === 'function') toast('⚠ La música de fondo no pudo cargarse. Revisa tu conexión y recarga.'); });
   const bell = new Audio('static/audio/campana.wav');   // el WAV reemplaza al MP3 (el mp3 queda en disco, sin usarse)
   bell.preload = 'auto'; bell.volume = 0.85;
   let musicOn = lsGet('cp_music_on', '1') !== '0';
@@ -275,7 +276,8 @@
   const volEl = $('musicVol'), mBtn = $('musicBtn');
   volEl.value = Math.round(musicVol * 100);
   function paintMusic() { music.volume = musicVol; mBtn.textContent = (musicOn && musicVol > 0) ? '🎵' : '🔇'; mBtn.title = musicOn ? 'Apagar la música' : 'Encender la música'; }
-  function playMusic() { if (musicOn && G.started) music.play().catch(() => {}); }
+  function playMusic() { if (musicOn && G.started) music.play().catch(() => { /* el reintento de abajo lo vuelve a intentar */ }); }
+  setInterval(() => { if (musicOn && G.started && music.paused) playMusic(); }, 2000);   // reintenta cada 2 s si la música no arrancó (conexión lenta o bloqueo del navegador)
   paintMusic();
   mBtn.addEventListener('click', () => {
     musicOn = !musicOn; lsSet('cp_music_on', musicOn ? '1' : '0'); paintMusic();
