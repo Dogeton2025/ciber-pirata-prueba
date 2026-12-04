@@ -1420,34 +1420,44 @@ function updateCamera(dt) {
 /* Olas en capas ELIMINADAS 2026-12-04 (Bro: se veían feas). El mar queda
    solo con el degradado, los brillos de neón, las corrientes y las motitas. */
 /* Corrientes marinas animadas: bandas de color que fluyen por el agua */
-/* Corrientes (muestra 3 elegida por Bro, 2026-12-04, intensidad MEDIA
-   subida a VISIBLE 2026-12-04: Bro no las veía en su pantalla, estaban
-   demasiado tenues): líneas de color que fluyen como corrientes marinas
-   y dejan estela. 8 corrientes (cian, violeta, verde, magenta); la onda
-   viaja en horizontal y el degradado a lo largo de la línea hace la
-   estela. Cada línea se dibuja dos veces: un resplandor ancho tenue y
-   la línea principal más fuerte. Van ancladas a la cámara para que
-   siempre se vean igual en todo el mar: no sirven para orientarse,
-   solo dan movimiento. */
+/* Corrientes (muestra 3 elegida por Bro, 2026-12-04, intensidad MEDIA):
+   estelas cortas y curvas que fluyen por el mar, COMO EN LA MUESTRA
+   ORIGINAL que Bro capturó el 2026-12-04 14:13 (las versiones anteriores
+   — líneas largas onduladas — no eran la muestra: la muestra son
+   rayitas curvas que se mueven y dejan estela, sobre todo cian).
+   Campo de flujo: cada estela sigue una dirección que varía con su
+   posición y el tiempo; al salir de la pantalla se reinicia en otro
+   punto. Van ancladas a la cámara para que se vean igual en todo el
+   mar: no sirven para orientarse, solo dan movimiento. */
+const CORRIENTES = [];
+let _curT = 0;
 function drawCurrents(vw, vh) {
   const t = G.time;
-  const cols = ['0,243,255', '181,55,242', '55,255,157', '255,60,172', '0,243,255', '181,55,242', '55,255,157', '255,60,172'];
-  const x0 = G.camera.x - 40, x1 = G.camera.x + vw + 40;
-  for (let i = 0; i < 8; i++) {
-    const yBase = G.camera.y + ((i * 211 + t * (10 + i * 3)) % (vh + 300)) - 150;
-    const grad = ctx.createLinearGradient(x0, 0, x1, 0);
-    grad.addColorStop(0, 'rgba(' + cols[i] + ',0)');
-    grad.addColorStop(0.3, 'rgba(' + cols[i] + ',0.30)');
-    grad.addColorStop(0.7, 'rgba(' + cols[i] + ',0.30)');
-    grad.addColorStop(1, 'rgba(' + cols[i] + ',0)');
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let x = x0; x <= x1; x += 24) {
-      const y = yBase + Math.sin(x * 0.006 + t * (0.9 + i * 0.12) + i * 2.1) * 18;
-      if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  const dt = Math.min(0.05, Math.max(0, t - _curT)); _curT = t;
+  const cols = ['0,243,255', '0,243,255', '0,243,255', '181,55,242', '55,255,157', '255,60,172'];
+  const target = Math.max(40, Math.min(90, Math.round(vw * vh / 20000)));
+  while (CORRIENTES.length < target) CORRIENTES.push({ x: Math.random() * vw, y: Math.random() * vh, sp: 40 + Math.random() * 50, col: cols[(Math.random() * cols.length) | 0], tr: [] });
+  while (CORRIENTES.length > target) CORRIENTES.pop();
+  ctx.lineCap = 'round';
+  for (const s of CORRIENTES) {
+    const px = G.camera.x + s.x, py = G.camera.y + s.y;
+    const ang = Math.sin(px * 0.004 + t * 0.4) * 1.4 + Math.cos(py * 0.003 - t * 0.25) * 1.4 + 0.3;
+    s.x += Math.cos(ang) * s.sp * dt;
+    s.y += Math.sin(ang) * s.sp * dt;
+    if (s.x < -40 || s.x > vw + 40 || s.y < -40 || s.y > vh + 40) {
+      s.x = Math.random() * vw; s.y = Math.random() * vh; s.tr.length = 0;
     }
-    ctx.strokeStyle = 'rgba(' + cols[i] + ',0.07)'; ctx.lineWidth = 8; ctx.stroke();
-    ctx.strokeStyle = grad; ctx.lineWidth = 4; ctx.stroke();
+    s.tr.push({ x: s.x, y: s.y });
+    if (s.tr.length > 7) s.tr.shift();
+    for (let j = 1; j < s.tr.length; j++) {
+      const a = j / s.tr.length;
+      ctx.strokeStyle = 'rgba(' + s.col + ',' + (a * 0.5).toFixed(3) + ')';
+      ctx.lineWidth = 0.8 + a * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(G.camera.x + s.tr[j - 1].x, G.camera.y + s.tr[j - 1].y);
+      ctx.lineTo(G.camera.x + s.tr[j].x, G.camera.y + s.tr[j].y);
+      ctx.stroke();
+    }
   }
 }
 function drawPorts() {
