@@ -158,6 +158,14 @@
   /* ---- Controles táctiles ---- */
   #touchUI { display:none; }
   body.touch #touchUI { display:block; }
+  /* FIX 2026-12-04: en tu captura el body NO tenía la clase touch
+     (DevTools Responsive en PC no reporta maxTouchPoints) y por eso
+     el joystick + DISPARAR + ABRIR no se veían nada: #touchUI estaba
+     en display:none. Ahora en pantalla estrecha o corta los controles
+     se muestran siempre, aunque el navegador no reporte táctil. */
+  @media (max-width:900px), (max-height:560px) {
+    #touchUI { display:block; }
+  }
   #joystick { position:fixed; left:18px; bottom:20px; width:120px; height:120px; z-index:22;
     border-radius:50%; background:rgba(0,243,255,.14); border:2px solid rgba(0,243,255,.75);
     box-shadow:0 0 18px rgba(0,243,255,.35), inset 0 0 18px rgba(0,243,255,.12); }
