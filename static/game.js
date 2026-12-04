@@ -704,6 +704,10 @@ joyEl.addEventListener('contextmenu', (e) => e.preventDefault());
 joyEl.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 joyEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 document.getElementById('fireBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); fireBolt(G.player, null, null); });
+/* ---- Panel de pruebas (versión de prueba): lluvias a demanda ---- */
+document.getElementById('testTab').addEventListener('click', () => document.getElementById('testPanel').classList.toggle('hidden'));
+document.getElementById('btnRainNow').addEventListener('click', () => { triggerRain(); });
+document.getElementById('btnFundRain').addEventListener('click', () => { triggerSeaFundRain(); });
 document.getElementById('chestBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tryOpenChest(G.player); });
 /* Joystick flotante invisible (móvil): la mitad izquierda de la
    pantalla es la zona de control. No hay círculo ni bolita visibles:
@@ -1448,7 +1452,7 @@ function drawCurrents(vw, vh) {
       s.x = Math.random() * vw; s.y = Math.random() * vh; s.tr.length = 0;
     }
     s.tr.push({ x: s.x, y: s.y });
-    if (s.tr.length > 7) s.tr.shift();
+    if (s.tr.length > 12) s.tr.shift();
     for (let j = 1; j < s.tr.length; j++) {
       const a = j / s.tr.length;
       ctx.strokeStyle = 'rgba(' + s.col + ',' + (a * 0.5).toFixed(3) + ')';
@@ -1495,6 +1499,14 @@ function drawPorts() {
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.outerR + 4 + pulse * 6, gap + p.gapHalf + 0.08, gap - p.gapHalf - 0.08 + TAU); ctx.stroke();
     ctx.restore();
+  }
+}
+/* Etiquetas de los puertos: se dibujan DESPUÉS de las boyas (drawBuoys),
+   porque las boyas giran con la entrada y al pasar por arriba/abajo
+   tapaban el nombre y el texto "ZONA NEUTRAL" con su sprite. */
+function drawPortLabels() {
+  ctx.textAlign = 'center';
+  for (const p of PORTS) {
     // Nombre del puerto (no gira: el texto siempre se lee derecho)
     ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = '#aef4ff';
@@ -1659,13 +1671,13 @@ function drawBolts() {
     const col = b.from === 'player' ? '#00f3ff' : '#ff2a6d';
     ctx.save();
     ctx.shadowBlur = 12; ctx.shadowColor = col;
-    ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03);
+    ctx.moveTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(b.x, b.y, 2.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill();
     ctx.restore();
   }
 }
@@ -1942,6 +1954,7 @@ function render() {
   }
   drawPorts();
   drawBuoys();
+  drawPortLabels();
   drawWild();
   if (typeof drawMonsters === 'function') drawMonsters();
   drawFalling();
@@ -1979,6 +1992,12 @@ function drawMinimap() {
     if (e.respawnT > 0) continue;
     mmCtx.fillStyle = e.kind === 'sim' ? (e.color || '#ff5ce1') : '#ff2a6d';
     mmCtx.beginPath(); mmCtx.arc(e.x * S, e.y * S, 3, 0, TAU); mmCtx.fill();
+  }
+  // Cofres sin abrir: cuadrados dorados (el jugador es el círculo dorado)
+  mmCtx.fillStyle = '#ffd700';
+  for (const c of G.chests) {
+    if (c.opened) continue;
+    mmCtx.fillRect(c.x * S - 2, c.y * S - 2, 4, 4);
   }
   // Marco de la vista actual
   mmCtx.strokeStyle = 'rgba(255,255,255,0.35)'; mmCtx.lineWidth = 1;

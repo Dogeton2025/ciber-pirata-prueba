@@ -33,7 +33,7 @@
       if (!spawnedRains.has(r.id)) {
         spawnedRains.add(r.id);
         const fresh = r.age < 15 && G.started;
-        if (fresh) { showRainBanner(); AudioSys.star(); toast('¡Llueven ' + r.chests.length + ' cofres!'); }
+        if (fresh) { showRainBanner(); AudioSys.star(); toast('¡Llueven ' + r.chests.length + ' cofres reales y ' + (r.decoys ? r.decoys.length : 0) + ' señuelo!'); }
         for (const c of r.chests) {
           const q = freeWaterNear(c.x, c.y, 14);
           G.falling.push({ x: q.x, y: q.y, real: true, t: fresh ? -rand(0, 1.2) : 0, dur: 0.8, sid: c.sid, rainId: r.id });
