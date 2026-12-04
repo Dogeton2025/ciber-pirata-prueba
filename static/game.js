@@ -1501,9 +1501,10 @@ function drawPorts() {
     ctx.restore();
   }
 }
-/* Etiquetas de los puertos: se dibujan DESPUÉS de las boyas (drawBuoys),
-   porque las boyas giran con la entrada y al pasar por arriba/abajo
-   tapaban el nombre y el texto "ZONA NEUTRAL" con su sprite. */
+/* Etiquetas de los puertos: se dibujan AL FINAL del render, después de
+   islas, Kraken y barcos. Las boyas ya no las tapan, pero los anillos
+   pulsantes del Kraken y el neón de las islas sí seguían cubriendo
+   letras; al ir de último, nada del mundo las tapa. */
 function drawPortLabels() {
   ctx.textAlign = 'center';
   for (const p of PORTS) {
@@ -1954,7 +1955,6 @@ function render() {
   }
   drawPorts();
   drawBuoys();
-  drawPortLabels();
   drawWild();
   if (typeof drawMonsters === 'function') drawMonsters();
   drawFalling();
@@ -1967,10 +1967,11 @@ function render() {
   drawStarfall();
   if (typeof drawExtraLights === 'function') drawExtraLights();
   drawFloatTexts();
+  drawPortLabels(); // ÚLTIMO: nada del mundo (anillos del Kraken, neón de islas, barcos) tapa las etiquetas
   ctx.restore();
   drawMinimap();
 }
-/* Minimapa: puertos, islas y barcos. Los cofres NUNCA aparecen marcados. */
+/* Minimapa: puertos, islas, barcos y cofres (cuadrados dorados). */
 const mm = document.getElementById('minimap');
 const mmCtx = mm.getContext('2d');
 function drawMinimap() {
