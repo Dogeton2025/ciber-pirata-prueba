@@ -104,17 +104,23 @@
     return { ok: true, depositedMicros: amount, walletMicros: G.walletMicros };
   };
 
-  /* Si hunden tu barco, la bodega vuelve al Fondo del Mar (no se crea dinero local). */
+  /* Si hunden tu barco, el botín cae como monedas flotantes que
+     cualquiera puede recoger (como en las primeras versiones, que
+     se veía super bien). FIX 2026-12-04: antes esta capa ponía
+     ship.holdMicros = 0 ANTES de llamar al destroy original, así
+     que este leía 0 monedas y no soltaba ninguna: no se veía nada
+     flotando. Ahora no se toca la bodega antes: el destroy original
+     suelta 1 moneda por cada $0.001, y /api/game/lost solo marca
+     esos cofres como perdidos en el servidor (sin devolverlos al
+     Fondo, para no duplicar el dinero). */
   const origDestroy = PlatformAPI.destroyShip.bind(PlatformAPI);
   PlatformAPI.destroyShip = function (ship) {
     if (ship && ship.kind === 'player') {
-      ship.holdMicros = 0;
       const r = origDestroy(ship);
       if (r.ok) {
         pending++;
         post('/api/game/lost').then((res) => {
           pending--;
-          if (res.ok && res.lost > 0) toast('Tu botín (' + fmtMoney(res.lost) + ') volvió al Fondo del Mar.');
           poll();
         });
       }

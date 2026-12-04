@@ -283,7 +283,12 @@
     #fireBtn { width:60px !important; height:60px !important; right:12px !important; bottom:64px !important; z-index:18 !important; }
     #chestBtn { width:60px !important; height:60px !important; right:78px !important; bottom:8px !important; z-index:18 !important; }
     #joystick { width:110px !important; height:110px !important; left:12px !important; bottom:12px !important; }
-    #joyKnob { width:44px !important; height:44px !important; left:33px !important; top:33px !important; }
+    /* FIX 2026-12-04: la bolita NO se movía porque left/top con
+       !important en este bloque pisaban el style que pone el JS
+       (joyMove) en cada frame. El tamaño sí va con !important, pero
+       la posición inicial va SIN !important para que el JS pueda
+       moverla: el style en línea gana al CSS sin !important. */
+    #joyKnob { width:44px !important; height:44px !important; left:33px; top:33px; }
     /* El aviso (toast) salía en el centro y tapaba el barco: en
        pantalla corta va arriba, chiquito, debajo del HUD. */
     #toast { bottom:auto !important; top:64px !important; font-size:12px !important; padding:6px 12px !important; max-width:88vw !important; }

@@ -44,7 +44,7 @@
       const last = Math.max(...h.map((c) => c.at)); if (t - last < 43) return { ok: false, hot: true, hot_left: 45 - (t - last), held: heldSum() };
       const n = h.length * 1000; h.forEach((c) => { c.st = 'paid'; }); S.wallet += n; S.paid += h.length; S.earned += n; return { ok: true, deposited: n, wallet: S.wallet };
     }
-    if (path === '/api/game/lost') { const h = held(); h.forEach((c) => { c.st = 'lost'; }); S.fund += h.length * 1000; return { ok: true, lost: h.length * 1000 }; }
+    if (path === '/api/game/lost') { const h = held(); h.forEach((c) => { c.st = 'lost'; }); return { ok: true, lost: h.length * 1000 }; }
     if (path === '/api/game/burn') {
       const h = held(); if (!h.length) return { ok: false, error: 'No tienes monedas en la bodega para sacrificar.' };
       h[0].st = 'lost'; S.fund += 1000; S.burns++; return { ok: true, held: heldSum(), burned: 1000 };
