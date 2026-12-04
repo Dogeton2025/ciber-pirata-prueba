@@ -1,10 +1,19 @@
 
   /* ============ CIBER-PIRATA: MAR DE COMISIONES — estilos ============ */
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { width:100%; height:100%; overflow:hidden; background:#050814;
+  html, body { width:100%; height:100%; height:100dvh; overflow:hidden; background:#050814;
+    overscroll-behavior:none;
     font-family:'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
     color:#eaf6ff; }
   #gameCanvas { position:fixed; inset:0; display:block; touch-action:none; }
+  /* Controles táctiles: sin touch-action:none el navegador se queda con
+     el gesto (scroll / pull-to-refresh) y corta el joystick al mantenerlo
+     pulsado. Por eso el barco se paraba aunque el dedo siguiera puesto. */
+  #joystick, #joyKnob, .touch-btn, #boostBtn, #burnBtn, #audioBox { touch-action:none;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  #joystick { -webkit-tap-highlight-color:transparent; }
+  #hudToggleBtn, #fsBtn { background:transparent; border:1px solid rgba(0,243,255,.4); color:#cfefff;
+    border-radius:10px; padding:7px 10px; font-size:14px; font-weight:800; }
 
   /* ---- Barra superior (HUD glassmorphism) ---- */
   /* ---- Columna superior: HUD + banner de atraque + banner de lluvia ----
@@ -103,12 +112,15 @@
      banner de atraque), no fixed en top:140px: así nunca tapa el HUD ni
      el banner de atraque. Oculto reserva su hueco (visibility), sin
      empujar nada cuando aparece. */
+  /* Antes el banner oculto reservaba su hueco (visibility:hidden) y
+     robaba ~70 px de pantalla en el móvil aunque no lloviera. Ahora
+     no ocupa nada hasta que aparece. */
   #rainBanner { position:static; transform:scale(.94); z-index:45;
     text-align:center; padding:14px 28px; border-radius:16px; pointer-events:none;
     background:linear-gradient(180deg, rgba(60,38,0,.95), rgba(20,12,0,.92));
     border:2px solid #ffd700; box-shadow:0 0 34px rgba(255,215,0,.65), inset 0 0 24px rgba(255,215,0,.18);
-    opacity:0; visibility:hidden; transition:opacity .35s, transform .35s, visibility .35s; }
-  #rainBanner.show { opacity:1; visibility:visible; transform:scale(1); }
+    display:none; }
+  #rainBanner.show { display:block; transform:scale(1); }
   #rainBanner .rb-title { font-size:24px; font-weight:900; letter-spacing:2px; color:#ffd700;
     text-shadow:0 0 16px rgba(255,215,0,.9); animation:rainPulse 1s infinite; }
   #rainBanner .rb-sub { font-size:14px; font-weight:700; color:#ffe9a8; margin-top:4px; letter-spacing:.5px; }
@@ -184,13 +196,27 @@
     border-radius:10px; padding:11px 16px; font-weight:800; letter-spacing:1px; font-size:13px; }
   .hidden { display:none !important; }
   @media (max-width:760px) {
-    #hud { gap:10px; padding:6px 10px; }
-    .val { font-size:16px; }
+    /* HUD compacto en móvil: antes envolvía 4-5 filas y tapaba casi
+       toda la pantalla. Ahora solo se ven Billetera, Velocidad,
+       Bodega y vida; el resto (Capitán, Cofres, Fondo, Lluvia,
+       Jugadores, Retiro) queda oculto hasta tocar ▼. */
+    #topStack { top:calc(6px + env(safe-area-inset-top, 0px)); gap:4px; width:calc(100vw - 12px); }
+    #hud { gap:8px; padding:6px 8px; flex-wrap:wrap; justify-content:flex-start; }
+    .hud-group { gap:8px; }
+    .val { font-size:15px; }
+    .lbl { font-size:9px; letter-spacing:1px; }
     #portStatus { font-size:11px; padding:5px 8px; }
-    .hp-wrap { width:90px; }
-    #minimap { width:110px; height:110px; }
+    .hp-wrap { width:80px; }
+    body:not(.hud-expanded) .hud-opt { display:none; }
+    body.hud-expanded #hudToggleBtn { transform:rotate(180deg); }
+    #minimap { width:84px; height:84px; right:8px; bottom:8px; }
+    #introCard { max-height:90dvh; overflow-y:auto; padding:18px 14px; }
     #introCard h1 { font-size:22px; }
-    .speed-val { font-size:20px; }
-    #speedSegs .seg { width:16px; }
+    .speed-val { font-size:18px; }
+    #speedSegs .seg { width:14px; }
     #boostBtn { width:76px; height:76px; bottom:186px; font-size:11px; }
+    #joystick { width:132px; height:132px; left:14px; bottom:16px; }
+    #joyKnob { width:48px; height:48px; left:42px; top:42px; }
+    #audioBox { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); padding:4px 8px; }
+    #audioBox input[type=range] { width:64px; }
   }

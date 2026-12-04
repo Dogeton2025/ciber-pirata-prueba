@@ -609,23 +609,57 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 0) { mouse.left = false; G.player.moveTarget = null; }
   if (e.button === 2) mouse.right = false;
 });
-/* Joystick virtual + botones táctiles */
+/* Joystick virtual + botones táctiles
+   FIX MÓVIL 2026-12-04: el barco se paraba al mantener el joystick
+   pulsado porque al joystick le faltaba touch-action:none y el
+   pointerdown no hacía preventDefault: el navegador se quedaba con
+   el gesto (scroll / pull-to-refresh), disparaba pointercancel y
+   joy.active volvía a false aunque el dedo siguiera puesto. Con
+   touch-action:none en CSS + preventDefault + setPointerCapture en
+   try/catch, joy.dx/joy.dy se mantienen mientras el dedo está
+   presionado y updatePlayer() mueve el barco cada frame en esa
+   dirección, aunque el dedo no se mueva. */
 const joyEl = document.getElementById('joystick'), knobEl = document.getElementById('joyKnob');
 let joyId = null;
+function joyCenter() {
+  const r = joyEl.getBoundingClientRect();
+  const k = knobEl.getBoundingClientRect();
+  return { x: (r.width - k.width) / 2, y: (r.height - k.height) / 2 };
+}
 function joyMove(t) {
   const r = joyEl.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   let dx = (t.clientX - cx) / (r.width / 2), dy = (t.clientY - cy) / (r.height / 2);
   const len = Math.sqrt(dx * dx + dy * dy);
   if (len > 1) { dx /= len; dy /= len; }
+  // Zona muerta pequeña: evita que el barco derive solo si el dedo
+  // queda casi en el centro, pero no corta el movimiento al mantenerlo.
+  if (len < 0.12) { dx = 0; dy = 0; }
   joy.dx = dx; joy.dy = dy;
-  knobEl.style.left = (38 + dx * 34) + 'px'; knobEl.style.top = (38 + dy * 34) + 'px';
+  const c = joyCenter();
+  knobEl.style.left = (c.x + dx * 34) + 'px'; knobEl.style.top = (c.y + dy * 34) + 'px';
 }
-joyEl.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.active = true; joyEl.setPointerCapture(e.pointerId); joyMove(e); AudioSys.init(); });
-joyEl.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joyId) joyMove(e); });
-function joyEnd(e) { if (e.pointerId === joyId) { joy.active = false; joy.dx = 0; joy.dy = 0; knobEl.style.left = '38px'; knobEl.style.top = '38px'; } }
+joyEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  joyId = e.pointerId; joy.active = true;
+  try { joyEl.setPointerCapture(e.pointerId); } catch (err) { /* sin captura: el move sigue llegando mientras el dedo está dentro */ }
+  joyMove(e); AudioSys.init();
+});
+joyEl.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joyId) { e.preventDefault(); joyMove(e); } });
+function joyEnd(e) {
+  if (e && e.pointerId !== undefined && e.pointerId !== joyId) return;
+  joy.active = false; joy.dx = 0; joy.dy = 0; joyId = null;
+  const c = joyCenter();
+  knobEl.style.left = c.x + 'px'; knobEl.style.top = c.y + 'px';
+}
 joyEl.addEventListener('pointerup', joyEnd);
 joyEl.addEventListener('pointercancel', joyEnd);
+joyEl.addEventListener('lostpointercapture', () => { if (joy.active) joyEnd({ pointerId: joyId }); });
+joyEl.addEventListener('contextmenu', (e) => e.preventDefault());
+// Respaldo táctil: si el navegador no dispara bien los pointer events,
+// el touch no debe hacer scroll sobre el joystick.
+joyEl.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+joyEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 document.getElementById('fireBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); fireBolt(G.player, null, null); });
 document.getElementById('chestBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tryOpenChest(G.player); });
 /* Botón A TODA VELA: mantener pulsado = impulso (lo mismo que Shift en PC) */
@@ -636,6 +670,55 @@ boostBtnEl.addEventListener('pointerup', boostEnd);
 boostBtnEl.addEventListener('pointercancel', boostEnd);
 boostBtnEl.addEventListener('pointerleave', boostEnd);
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+
+/* ---- Pantalla completa en móvil + HUD compacto ----
+   Antes no había forma de poner el juego a pantalla completa: al
+   abrir el link en el móvil se quedaba la barra del navegador y el
+   juego no usaba toda la pantalla. El botón ⛶ pide pantalla
+   completa (en el gesto del usuario, si no el navegador lo bloquea)
+   y ZARPAR también lo intenta en móvil. OJO: en iPhone Safari no
+   existe pantalla completa real para páginas web — ahí lo máximo
+   es ocultar la barra al hacer scroll o añadir la página a inicio
+   ("Añadir a pantalla de inicio"), que sí la abre sin navegador. */
+const fsBtn = document.getElementById('fsBtn');
+function toggleFullscreen() {
+  const doc = document;
+  try {
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) return doc.exitFullscreen();
+      if (doc.webkitExitFullscreen) return doc.webkitExitFullscreen();
+    } else {
+      const el = doc.documentElement;
+      if (el.requestFullscreen) return el.requestFullscreen();
+      if (el.webkitRequestFullscreen) return el.webkitRequestFullscreen();
+    }
+  } catch (err) { /* iPhone Safari u otro navegador sin fullscreen: se ignora */ }
+  return Promise.resolve();
+}
+if (fsBtn) {
+  fsBtn.addEventListener('click', (e) => { e.preventDefault(); toggleFullscreen(); });
+  const paintFs = () => { fsBtn.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? '⛶' : '⛶'; };
+  document.addEventListener('fullscreenchange', paintFs);
+  document.addEventListener('webkitfullscreenchange', paintFs);
+}
+/* ZARPAR en móvil también intenta la pantalla completa (gesto del
+   usuario). Si el navegador lo rechaza (iPhone), el juego sigue
+   igual, sin romperse. */
+const playBtnEl = document.getElementById('playBtn');
+if (playBtnEl) playBtnEl.addEventListener('click', () => {
+  if (document.body.classList.contains('touch')) toggleFullscreen();
+});
+/* HUD compacto: ▼ muestra/oculta los datos secundarios en móvil */
+const hudToggleBtn = document.getElementById('hudToggleBtn');
+if (hudToggleBtn) {
+  hudToggleBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.body.classList.toggle('hud-expanded');
+  });
+}
+/* Al redimensionar con la barra del navegador (visualViewport en
+   móvil) el canvas debe reajustarse, si no queda cortado. */
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { try { resize(); } catch (err) {} });
 
 /* =====================================================================
    PlatformAPI — TODA la gestión de datos pasa por aquí.
