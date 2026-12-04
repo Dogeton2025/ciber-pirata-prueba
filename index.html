@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ciber-Pirata: Mar de Comisiones · Pirata Coin</title>
+<link rel="icon" href="static/assets/moneda-oro.webp">
+<link rel="stylesheet" href="static/game.css">
+<link rel="stylesheet" href="static/game-fx.css">
+</head>
+<body data-user="Tester" data-csrf="demo">
+
+<canvas id="gameCanvas"></canvas>
+<div id="fxEdge"></div>
+
+<!-- ======== Columna superior (HUD + atraque + lluvia, en flujo) ======== -->
+<div id="topStack">
+<div id="hud">
+  <div class="hud-group">
+    <button id="pirataBtn" class="btn-gold" title="Ir a PIRATA COIN">☠ PIRATA COIN</button>
+    <div class="hud-stat"><span class="lbl">BILLETERA WEB</span><span id="walletVal" class="val gold">$0.000</span></div>
+    <div class="hud-group" id="speedGroup">
+      <div class="hud-stat"><span class="lbl">⚡ VELOCIDAD</span><span id="speedVal" class="val speed-val">0.0 nudos</span>
+        <div id="speedSegs"><span id="speedSeg0" class="seg"></span><span id="speedSeg1" class="seg"></span><span id="speedSeg2" class="seg"></span><span id="speedSeg3" class="seg"></span><span id="speedSeg4" class="seg"></span></div>
+      </div>
+    </div>
+    <div class="hud-stat"><span class="lbl">BODEGA (EN RIESGO)</span><span id="holdVal" class="val risk">$0.000</span></div>
+    <div class="hud-stat"><span class="lbl">CAPITÁN</span><span id="captainName" class="val gold">—</span></div>
+  </div>
+  <div class="hud-group">
+    <div id="portStatus">⚓ Puerto Abierto</div>
+    <div class="hp-wrap"><div id="hpFill"></div><span id="hpText">100</span></div>
+  </div>
+  <div class="hud-group">
+    <div class="hud-stat"><span class="lbl">COFRES EN EL MAR</span><span id="chestCount" class="val">0</span></div>
+    <div class="hud-stat"><span class="lbl">FONDO DEL MAR</span><span id="seaFundVal" class="val gold">$0</span></div>
+    <div class="hud-stat"><span class="lbl">PRÓXIMA LLUVIA</span><span id="rainNextVal" class="val gold">45 s</span></div>
+    <div class="hud-stat"><span class="lbl">JUGADORES EN EL MAR</span><span id="playersCount" class="val">5</span></div>
+    <div class="hud-stat"><span class="lbl" id="withdrawMinLbl">RETIRO MÍN.</span><div id="withdrawProg"><div id="withdrawFill"></div></div></div>
+    <button id="withdrawBtn" class="btn-cyan">RETIRAR</button>
+    <button id="statsBtn" title="Mis estadísticas">📊</button>
+    <button id="rivalsBtn" title="Barcos rivales">?</button>
+    <button id="muteBtn" title="Efectos de sonido">🔊</button>
+  </div>
+</div>
+
+<!-- Banner de atraque: solo el texto del puerto (sin botón de misiones:
+     las misiones viven en la página de Pirata Coin, no en el juego) -->
+<div id="dockBanner" class="hidden"><span>⚓ ATRACADO EN <span id="dockPortName"></span></span></div>
+
+<!-- Banner de lluvia de dinero (en flujo, debajo del banner de atraque) -->
+<div id="rainBanner"><div class="rb-title">🪙 ¡ESTÁ LLOVIENDO DINERO!</div><div class="rb-sub">Los cofres están cayendo al mar — ¡ve a por ellos!</div></div>
+</div><!-- /#topStack -->
+
+<!-- (Panel de misiones eliminado 2026-12-03: las misiones viven en la
+     página de Pirata Coin, no en el juego.) -->
+
+<!-- Panel de barcos rivales (leyenda) -->
+<div id="rivalsPanel" class="panel hidden">
+  <button id="closeRivals" class="panel-close">✕</button>
+  <h2>🏴‍☠️ BARCOS RIVALES (IA)</h2>
+  <div class="sub">Conócelos antes de que te conozcan ellos a ti. Los simulados llevan la etiqueta SIM.</div>
+  <div id="rivalsLegendPanel"></div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Controles táctiles -->
+<div id="touchUI">
+  <div id="joystick"><div id="joyKnob"></div></div>
+  <button id="fireBtn" class="touch-btn">🔥<br>DISPARAR</button>
+  <button id="chestBtn" class="touch-btn">🗝️<br>ABRIR</button>
+</div>
+
+<!-- Botón A TODA VELA: impulso (Shift en PC). Siempre visible: en móvil
+     es táctil y en PC se puede mantener pulsado con el ratón. -->
+<button id="boostBtn" title="Mantén pulsado para ir A TODA VELA (o Shift en PC)">⚡<br>A TODA<br>VELA</button>
+
+<button id="burnBtn" title="Sacrifica una moneda de la bodega: 1 s a 10 nudos (tecla B)">🔥<br>QUEMAR<br>MONEDA</button>
+<div id="engineTag" class="hidden"></div>
+<div id="monsterWarn" class="hidden"></div>
+
+<div id="audioBox" title="Música de ambiente">
+  <button id="musicBtn" aria-label="Música">🎵</button>
+  <input id="musicVol" type="range" min="0" max="100" value="35" aria-label="Volumen de la música">
+</div>
+
+<div id="statsPanel" class="hidden">
+  <div class="stats-card">
+    <button id="closeStats" aria-label="Cerrar">✕</button>
+    <h2>📊 ESTADÍSTICAS DEL CAPITÁN <span id="stCaptain"></span></h2>
+    <div id="stBody">Cargando…</div>
+    <div class="stats-actions"><button id="shareStats" class="btn-gold">📋 COPIAR PARA COMPARTIR</button><span id="shareMsg"></span></div>
+  </div>
+</div>
+
+<canvas id="minimap" width="170" height="170"></canvas>
+
+<!-- Pantalla de inicio -->
+<div id="introOverlay">
+  <div id="introCard">
+    <h1>☠ CIBER-PIRATA ☠</h1>
+    <h2>MAR DE COMISIONES</h2>
+    <p>La interfaz lúdica de <b style="color:#ffd700">PIRATA COIN</b>: las misiones se completan en la página y su 5% cae al Fondo del Mar, que llueve en cofres por todo el mar. Busca cofres, combate barcos rivales y sobrevive 45 segundos con el botín caliente para atracar y cobrar.</p>
+    <p class="keys">🖥️ PC: <b>WASD / Flechas</b> mover · <b>Espacio / Clic derecho</b> disparar · <b>E</b> abrir cofre<br>
+    📱 Móvil: joystick virtual + botones DISPARAR y ABRIR<br>
+    🪙 Al llegar el Fondo del Mar a $0.010 llueven 10 cofres reales — ¡cada cofre se lo lleva el primero que llegue!<br>
+    ⚡ <b>Shift</b> o el botón <b>A TODA VELA</b>: impulso para llegar a 5 nudos.<br>
+    🗝️ Un cofrecito parpadeante sobre un barco = lleva tesoro en la bodega.<br>
+    ⚠️ Si tu botín está caliente (45 s) los puertos te rebotan. ¡Escóndete tras las islas!</p>
+    <div id="nameRow">
+      <p style="margin-bottom:12px">Capitán <b id="savedName" style="color:#ffd700"></b></p>
+      <button id="playBtn" class="btn-gold">⚓ ZARPAR</button>
+      <a class="btn-ghost" href="#" style="margin-left:8px;text-decoration:none;display:inline-block">VOLVER A LA WEB</a>
+    </div>
+    <p class="demo-note">Solo juegan los miembros registrados. Los cofres reales salen del Fondo del Mar (5% de cada tarea aprobada): son variables, no un ingreso garantizado.</p>
+    <div class="legend-box"><h3>🏴‍☠️ BARCOS RIVALES (IA)</h3><div id="rivalsLegendIntro"></div></div>
+  </div>
+</div>
+
+
+<script src="static/game.js"></script>
+<script src="static/game-demo.js"></script>
+<script src="static/game-net.js"></script>
+<script src="static/game-extras.js"></script>
+</body>
+</html>
