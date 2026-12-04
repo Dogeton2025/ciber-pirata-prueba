@@ -14,6 +14,15 @@
   #joystick { -webkit-tap-highlight-color:transparent; }
   #hudToggleBtn, #fsBtn { background:transparent; border:1px solid rgba(0,243,255,.4); color:#cfefff;
     border-radius:10px; padding:7px 10px; font-size:14px; font-weight:800; }
+  #hudToggleBtn { font-size:11px; letter-spacing:1px; white-space:nowrap; }
+  /* HUD COMPACTO POR DEFECTO EN TODAS LAS PANTALLAS (fix 2026-12-04):
+     antes el compacto solo vivía dentro de un @media y en la captura
+     de Bro (776x400, body con clase hud-expanded porque había tocado
+     ▼) seguía saliendo todo. Ahora sin la clase hud-expanded los
+     datos secundarios (.hud-opt) están ocultos siempre, en móvil,
+     en PC y en DevTools; ▼ / ＋ DATOS los muestra, － DATOS los oculta. */
+  body:not(.hud-expanded) .hud-opt { display:none; }
+  body.hud-expanded #hudToggleBtn { transform:none; }
 
   /* ---- Barra superior (HUD glassmorphism) ---- */
   /* ---- Columna superior: HUD + banner de atraque + banner de lluvia ----
@@ -223,10 +232,19 @@
     .speed-val { font-size:18px; }
     #speedSegs .seg { width:14px; }
     #boostBtn { width:76px; height:76px; bottom:186px; font-size:11px; }
+    /* Botones de la derecha también aquí (no solo en max-height):
+       en la captura de 776x400 el alto no disparaba el otro bloque
+       en su navegador por caché, y QUEMAR MONEDA seguía a 292px. */
+    #burnBtn { bottom:214px !important; right:12px !important; width:60px !important; height:60px !important; font-size:9px !important; }
+    #fireBtn { width:64px !important; height:64px !important; right:12px !important; bottom:72px !important; }
+    #chestBtn { width:64px !important; height:64px !important; right:84px !important; bottom:8px !important; }
     #joystick { width:132px; height:132px; left:14px; bottom:16px; }
     #joyKnob { width:48px; height:48px; left:42px; top:42px; }
     #audioBox { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); padding:4px 8px; }
     #audioBox input[type=range] { width:64px; }
+    #rainBanner { padding:8px 14px; }
+    #rainBanner .rb-title { font-size:16px; }
+    #rainBanner .rb-sub { font-size:11px; }
   }
   /* Pantalla corta (apaisada, 400 px de alto como en tu captura):
      el minimapa se esconde para liberar la esquina, y los botones

@@ -711,9 +711,12 @@ if (playBtnEl) playBtnEl.addEventListener('click', () => {
 /* HUD compacto: ▼ muestra/oculta los datos secundarios en móvil */
 const hudToggleBtn = document.getElementById('hudToggleBtn');
 if (hudToggleBtn) {
+  const paintHudToggle = () => { hudToggleBtn.textContent = document.body.classList.contains('hud-expanded') ? '－ DATOS' : '＋ DATOS'; };
+  paintHudToggle();
   hudToggleBtn.addEventListener('click', (e) => {
     e.preventDefault();
     document.body.classList.toggle('hud-expanded');
+    paintHudToggle();
   });
 }
 /* Al redimensionar con la barra del navegador (visualViewport en
