@@ -1501,22 +1501,39 @@ function drawPorts() {
     ctx.restore();
   }
 }
+/* Placa oscura detrás de una línea de etiqueta: el texto se lee aunque
+   pasen boyas, anillos del Kraken, cofres o barcos por detrás. */
+function labelPlate(cx, baseY, w, h) {
+  const x = cx - w / 2 - 8, y = baseY - h - 4, ww = w + 16, hh = h + 9;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(4,8,20,0.78)';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, ww, hh, 6); else ctx.rect(x, y, ww, hh);
+  ctx.fill();
+  ctx.restore();
+}
 /* Etiquetas de los puertos: se dibujan AL FINAL del render, después de
-   islas, Kraken y barcos. Las boyas ya no las tapan, pero los anillos
-   pulsantes del Kraken y el neón de las islas sí seguían cubriendo
-   letras; al ir de último, nada del mundo las tapa. */
+   islas, Kraken y barcos, y cada línea lleva su placa oscura. El texto
+   ya iba por encima, pero es fino y semitransparente: el anillo brillante
+   de una boya pasando por detrás lo volvía ilegible. Con la placa, la
+   letra se lee siempre, pase lo que pase por detrás. */
 function drawPortLabels() {
   ctx.textAlign = 'center';
   for (const p of PORTS) {
     // Nombre del puerto (no gira: el texto siempre se lee derecho)
     ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
+    const name = '⚓ ' + p.name.toUpperCase();
+    labelPlate(p.x, p.y - p.outerR - 12, ctx.measureText(name).width, 14);
     ctx.fillStyle = '#aef4ff';
     ctx.shadowBlur = 8; ctx.shadowColor = '#00f3ff';
-    ctx.fillText('⚓ ' + p.name.toUpperCase(), p.x, p.y - p.outerR - 12);
+    ctx.fillText(name, p.x, p.y - p.outerR - 12);
     ctx.shadowBlur = 0;
     ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(0,243,255,0.75)';
-    ctx.fillText('ZONA NEUTRAL — PUERTO SEGURO', p.x, p.y + p.outerR + 18);
+    const sub = 'ZONA NEUTRAL — PUERTO SEGURO';
+    labelPlate(p.x, p.y + p.outerR + 18, ctx.measureText(sub).width, 11);
+    ctx.fillStyle = '#e6fbff';
+    ctx.fillText(sub, p.x, p.y + p.outerR + 18);
   }
 }
 /* ---- Boyas neón de la entrada de cada puerto ----
