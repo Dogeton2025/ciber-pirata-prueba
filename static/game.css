@@ -15,6 +15,17 @@
   #hudToggleBtn, #fsBtn { background:transparent; border:1px solid rgba(0,243,255,.4); color:#cfefff;
     border-radius:10px; padding:7px 10px; font-size:14px; font-weight:800; }
   #hudToggleBtn { font-size:11px; letter-spacing:1px; white-space:nowrap; }
+  #hideHudBtn { background:rgba(255,42,109,.14); border:1px solid rgba(255,42,109,.55); color:#ff8fb8;
+    border-radius:10px; padding:7px 10px; font-size:11px; font-weight:800; letter-spacing:1px; white-space:nowrap; }
+  /* Botón para volver a mostrar la barra cuando está oculta */
+  #showHudBtn { position:fixed; top:8px; left:50%; transform:translateX(-50%); z-index:36;
+    background:rgba(8,16,40,.85); border:1px solid rgba(0,243,255,.55); color:#aef4ff;
+    border-radius:999px; padding:6px 14px; font-size:11px; font-weight:800; letter-spacing:1px; }
+  body.hud-hidden #topStack { display:none; }
+  body.hud-hidden #showHudBtn { display:block !important; }
+  /* Los letreros no deben partirse en 2 líneas: "5.0 nudos" se veía
+     en 2 líneas y ensanchaba la barra. */
+  .val, .speed-val { white-space:nowrap; }
   /* HUD COMPACTO POR DEFECTO EN TODAS LAS PANTALLAS (fix 2026-12-04):
      antes el compacto solo vivía dentro de un @media y en la captura
      de Bro (776x400, body con clase hud-expanded porque había tocado
@@ -265,7 +276,10 @@
     #chestBtn { width:60px !important; height:60px !important; right:78px !important; bottom:8px !important; z-index:18 !important; }
     #joystick { width:110px !important; height:110px !important; left:12px !important; bottom:12px !important; }
     #joyKnob { width:44px !important; height:44px !important; left:33px !important; top:33px !important; }
-    #toast { bottom:150px !important; }
+    /* El aviso (toast) salía en el centro y tapaba el barco: en
+       pantalla corta va arriba, chiquito, debajo del HUD. */
+    #toast { bottom:auto !important; top:64px !important; font-size:12px !important; padding:6px 12px !important; max-width:88vw !important; }
     #engineTag { top:110px !important; }
     #monsterWarn { top:150px !important; }
+    .speed-val { font-size:16px !important; }
   }
