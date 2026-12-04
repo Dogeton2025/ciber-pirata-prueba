@@ -32,7 +32,10 @@
      pantallas estrechas, crecía por debajo de él y el botón tapaba el
      texto de debajo. (2026-12-03: el botón VER MISIONES se quitó —
      las misiones viven en la página de Pirata Coin, no en el juego.) */
-  #topStack { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:20;
+  /* FIX 2026-12-04: los botones redondos (z-index 22) quedaban POR
+     ENCIMA del HUD (z-index 20) y tapaban el botón ▼ / ＋ DATOS,
+     que no se podía oprimir. El HUD ahora va por encima (35). */
+  #topStack { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:35;
     display:flex; flex-direction:column; align-items:center; gap:8px;
     width:max-content; max-width:calc(100vw - 16px); pointer-events:none; }
   #topStack #hud, #topStack #dockBanner { pointer-events:auto; }
@@ -234,10 +237,14 @@
     #boostBtn { width:76px; height:76px; bottom:186px; font-size:11px; }
     /* Botones de la derecha también aquí (no solo en max-height):
        en la captura de 776x400 el alto no disparaba el otro bloque
-       en su navegador por caché, y QUEMAR MONEDA seguía a 292px. */
-    #burnBtn { bottom:214px !important; right:12px !important; width:60px !important; height:60px !important; font-size:9px !important; }
-    #fireBtn { width:64px !important; height:64px !important; right:12px !important; bottom:72px !important; }
-    #chestBtn { width:64px !important; height:64px !important; right:84px !important; bottom:8px !important; }
+       en su navegador por caché, y QUEMAR MONEDA seguía a 292px.
+       FIX 2026-12-04: Bro dice que los botones son muy grandes y
+       tapan el ▼. Se achican más (52-60px) y bajan su z-index por
+       debajo del HUD para que el ▼ / ＋ DATOS sí se pueda oprimir. */
+    #burnBtn { bottom:200px !important; right:12px !important; width:52px !important; height:52px !important; font-size:8px !important; z-index:18 !important; }
+    #boostBtn { width:60px !important; height:60px !important; bottom:132px !important; right:12px !important; font-size:10px !important; z-index:18 !important; }
+    #fireBtn { width:60px !important; height:60px !important; right:12px !important; bottom:64px !important; z-index:18 !important; }
+    #chestBtn { width:60px !important; height:60px !important; right:78px !important; bottom:8px !important; z-index:18 !important; }
     #joystick { width:132px; height:132px; left:14px; bottom:16px; }
     #joyKnob { width:48px; height:48px; left:42px; top:42px; }
     #audioBox { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); padding:4px 8px; }
@@ -252,10 +259,10 @@
      HUD compacto (1 fila, ~60 px) ya no se solapan. */
   @media (max-height:560px) {
     #minimap { display:none !important; }
-    #burnBtn { bottom:214px !important; right:12px !important; width:60px !important; height:60px !important; font-size:9px !important; }
-    #boostBtn { width:64px !important; height:64px !important; bottom:144px !important; right:12px !important; font-size:10px !important; }
-    #fireBtn { width:64px !important; height:64px !important; right:12px !important; bottom:72px !important; }
-    #chestBtn { width:64px !important; height:64px !important; right:84px !important; bottom:8px !important; }
+    #burnBtn { bottom:200px !important; right:12px !important; width:52px !important; height:52px !important; font-size:8px !important; z-index:18 !important; }
+    #boostBtn { width:60px !important; height:60px !important; bottom:132px !important; right:12px !important; font-size:10px !important; z-index:18 !important; }
+    #fireBtn { width:60px !important; height:60px !important; right:12px !important; bottom:64px !important; z-index:18 !important; }
+    #chestBtn { width:60px !important; height:60px !important; right:78px !important; bottom:8px !important; z-index:18 !important; }
     #joystick { width:110px !important; height:110px !important; left:12px !important; bottom:12px !important; }
     #joyKnob { width:44px !important; height:44px !important; left:33px !important; top:33px !important; }
     #toast { bottom:150px !important; }
