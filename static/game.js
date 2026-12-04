@@ -1422,17 +1422,38 @@ function drawGrid(vw, vh) {
   for (let y = y0; y < G.camera.y + vh + 150; y += 150) { ctx.moveTo(G.camera.x - 10, y); ctx.lineTo(G.camera.x + vw + 10, y); }
   ctx.stroke();
 }
+/* Olas en capas (muestra 1 elegida por Bro, 2026-12-04): tres bandas de mar
+   que se mueven una sobre otra, cada una con su relleno translúcido y su
+   cresta brillante. Solo código, sin texturas. La forma de la ola depende
+   de la X del mundo (se mueve contigo al navegar) y la banda, de la cámara. */
 function drawWaves(vw, vh) {
-  ctx.strokeStyle = 'rgba(0,243,255,0.07)';
-  ctx.lineWidth = 2;
   const t = G.time;
-  for (let row = 0; row < 5; row++) {
-    const yBase = G.camera.y + ((row * 260 + t * 12) % (vh + 260)) - 130;
+  const x0 = G.camera.x - 20, x1 = G.camera.x + vw + 20;
+  const yBottom = G.camera.y + vh + 20;
+  const layers = [
+    { amp: 10, len: 0.020, sp: 0.9, y: 0.55, fill: 'rgba(0,243,255,0.16)', line: 'rgba(0,243,255,0.35)' },
+    { amp: 14, len: 0.014, sp: 0.6, y: 0.65, fill: 'rgba(181,55,242,0.14)', line: 'rgba(181,55,242,0.32)' },
+    { amp: 8,  len: 0.028, sp: 1.3, y: 0.75, fill: 'rgba(55,255,157,0.12)', line: 'rgba(55,255,157,0.30)' },
+  ];
+  for (const L of layers) {
+    const yBase = G.camera.y + vh * L.y;
     ctx.beginPath();
-    for (let x = G.camera.x - 20; x <= G.camera.x + vw + 20; x += 24) {
-      const y = yBase + Math.sin(x * 0.012 + t * 0.9 + row * 1.7) * 10;
-      if (x === G.camera.x - 20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    ctx.moveTo(x0, yBottom);
+    for (let x = x0; x <= x1; x += 6) {
+      const y = yBase + Math.sin(x * L.len + t * L.sp) * L.amp + Math.sin(x * L.len * 0.5 - t * L.sp * 0.7) * L.amp * 0.5;
+      ctx.lineTo(x, y);
     }
+    ctx.lineTo(x1, yBottom);
+    ctx.closePath();
+    ctx.fillStyle = L.fill;
+    ctx.fill();
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 6) {
+      const y = yBase + Math.sin(x * L.len + t * L.sp) * L.amp + Math.sin(x * L.len * 0.5 - t * L.sp * 0.7) * L.amp * 0.5;
+      if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = L.line;
+    ctx.lineWidth = 1;
     ctx.stroke();
   }
 }
