@@ -26,8 +26,8 @@ const USERNAME_KEY = 'pirataCoinUsername';
 const WORLD = 4000;              // el archipiélago mide 4000 x 4000 px (se agrandó para los puertos herradura)
 let WITHDRAW_MIN_MICROS = 1000000;  // retiro mínimo: $1.000 USD = 1.000.000 micros
 const HOT_LOOT_SECONDS = 45;     // temporizador de "botín caliente"
-const LLUVIA_INTERVALO_MS = 45000; // lluvia automática de dinero cada 45 s (demo)
-const LLUVIA_IMPACTOS = 5;         // impactos de estrellas por cada lluvia automática
+const LLUVIA_INTERVALO_MS = 90000; // lluvia automática cada 90 s (antes 45 s: caían demasiados cofres)
+const LLUVIA_IMPACTOS = 3;         // impactos por lluvia automática (antes 5)
 const MAX_BARCOS = 10;             // tope de barcos en el mar en la demo (jugador + IA + simulados)
 const SEA_FUND_THRESHOLD_MICROS = 10000; // $0.010: al llegar, el Fondo del Mar cae como lluvia de 10 cofres reales
 const WORKER_SHARE_PCT = 60;             // nuevo reparto: trabajador 60%, Fondo del Mar 5%
@@ -508,7 +508,7 @@ function playersInSea() {
   return n;
 }
 function spawnChest(x, y, real, sid, rainId) {
-  G.chests.push({ id: ++G.chestSeq, x: x, y: y, real: !!real, phase: rand(0, TAU), opened: false, sink: 0, sid: sid || 0, rainId: rainId || 0 });
+  G.chests.push({ id: ++G.chestSeq, x: x, y: y, real: !!real, phase: rand(0, TAU), opened: false, sink: 0, age: 0, sid: sid || 0, rainId: rainId || 0 });
 }
 function spawnFallingGroup(x, y, realCount, decoysPerReal) {
   // 1 cofre real (o realCount) + 2-3 señuelos vacíos idénticos por cada real
@@ -518,7 +518,7 @@ function spawnFallingGroup(x, y, realCount, decoysPerReal) {
   for (let r = 0; r < realCount; r++) {
     const p = freeWaterNear(x, y, 14);
     G.falling.push({ x: p.x, y: p.y, real: true, t: -rand(0, 0.25), dur: 0.8 });
-    const decoys = decoysPerReal !== undefined ? decoysPerReal : randInt(2, 3);
+    const decoys = decoysPerReal !== undefined ? decoysPerReal : 1; // antes 2-3 señuelos por real: un reguero
     for (let d = 0; d < decoys; d++) {
       const q = freeWaterNear(x, y, 14);
       G.falling.push({ x: q.x, y: q.y, real: false, t: -rand(0, 0.25), dur: 0.8 });
@@ -562,7 +562,7 @@ function triggerRain() {
   G.rainNext = LLUVIA_INTERVALO_MS / 1000; // reinicia la cuenta atrás
   showRainBanner();
   PlatformAPI.triggerStarfall({ impacts: LLUVIA_IMPACTOS, realPerImpact: 1 });
-  toast('¡Está lloviendo dinero! ' + LLUVIA_IMPACTOS + ' impactos en el mar — ¡ve a por los cofres!');
+  toast('¡Lluvia de cofres en el mar!');
 }
 
 /* ---- Fondo del Mar: el 5% de cada misión se acumula y al llegar a
@@ -578,7 +578,7 @@ function checkSeaFund() {
 function triggerSeaFundRain() {
   showRainBanner();
   PlatformAPI.triggerStarfall({ impacts: 10, realPerImpact: 1 });
-  toast('🌊 ¡El Fondo del Mar llegó a $0.010! Lluvia de 10 cofres con oro en el mar — ¡a por ellos!');
+  toast('¡Lluvia de 10 cofres!');
 }
 
 /* ---- Entrada: teclado, ratón y táctil ---- */
@@ -719,6 +719,20 @@ if (hudToggleBtn) {
     paintHudToggle();
   });
 }
+/* Ocultar / mostrar TODA la barra (fix 2026-12-04: Bro pedía el
+   botón para ocultar la barra de estadísticas, que ya no se veía).
+   ✕ OCULTAR esconde #topStack entera y deja solo una pastillita
+   ☰ VER BARRA arriba para traerla de vuelta. */
+const hideHudBtn = document.getElementById('hideHudBtn');
+const showHudBtn = document.getElementById('showHudBtn');
+if (hideHudBtn) hideHudBtn.addEventListener('click', (e) => {
+  e.preventDefault();
+  document.body.classList.add('hud-hidden');
+});
+if (showHudBtn) showHudBtn.addEventListener('click', (e) => {
+  e.preventDefault();
+  document.body.classList.remove('hud-hidden');
+});
 /* Al redimensionar con la barra del navegador (visualViewport en
    móvil) el canvas debe reajustarse, si no queda cortado. */
 if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { try { resize(); } catch (err) {} });
@@ -816,7 +830,7 @@ const PlatformAPI = {
     const paid = Math.round(m.micros * WORKER_SHARE_PCT / 100); // 60% del otro usuario
     const sea = Math.round(m.micros * SEA_SHARE_PCT / 100);     // 5% → Fondo del Mar
     G.seaFundMicros += sea;
-    PlatformAPI.triggerStarfall({ impacts: 2, realPerImpact: 1, decoysPerReal: 4 });
+    PlatformAPI.triggerStarfall({ impacts: 2, realPerImpact: 1, decoysPerReal: 1 });
     toast('Un usuario completó "' + m.accion + '" en ' + m.red + ' — ganó ' + fmtMoney(paid) + ' (60%) y ' + fmtMoneyFine(sea) + ' (5%) cayó al Fondo del Mar. ¡Lluvia de estrellas!');
     checkSeaFund();
     return { ok: true, mission: m, paidMicros: paid, seaMicros: sea, seaFundMicros: G.seaFundMicros };
@@ -1194,10 +1208,14 @@ function updateBolts(dt) {
   }
 }
 function updateChestsCoins(dt) {
-  // Cofres que se hunden (ya abiertos y vacíos)
+  // Cofres que se hunden (ya abiertos y vacíos) y cofres que
+  // CADUCAN: antes los cofres locales no caducaban nunca y se iban
+  // acumulando hasta tapar el mapa. Ahora duran 120 s sin abrir.
   for (let i = G.chests.length - 1; i >= 0; i--) {
     const c = G.chests[i];
-    if (c.opened) { c.sink += dt; if (c.sink > 1.2) G.chests.splice(i, 1); }
+    if (c.opened) { c.sink += dt; if (c.sink > 1.2) G.chests.splice(i, 1); continue; }
+    c.age = (c.age || 0) + dt;
+    if (c.age > 120) G.chests.splice(i, 1);
   }
   // Monedas flotantes: imán hacia el jugador y recogida
   const p = G.player;
