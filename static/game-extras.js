@@ -1,0 +1,382 @@
+'use strict';
+/* Extras de Ciber-Pirata (se cargan después de game.js y game-net.js):
+   1) neón de costa en las islas   2) monstruos marinos   3) música y campana
+   4) estadísticas del capitán      5) motor dañado + sacrificio de moneda       */
+(function () {
+  const NET = window.GameNet || { post: () => Promise.resolve({ ok: false }), poll() {}, busy() {} };
+  const $ = (id) => document.getElementById(id);
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: no pasa nada */ } };
+
+  /* ============================================================
+     1) NEÓN DE COSTA: un halo que sigue el borde real del sprite
+     (con sus imperfecciones), del color principal de cada isla,
+     con ondas que se alejan de la orilla como el oleaje.
+     ============================================================ */
+  const neonCache = new Map();
+  const S = 256, PAD = 44, P = S + PAD * 2;
+
+  function dominantColor(img) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data;
+    const bins = new Array(36).fill(0);
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255; if (a < 0.6) continue;
+      const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); if (mx < 0.25) continue;
+      const sat = (mx - mn) / mx; if (sat < 0.25) continue;
+      let h; const dd = mx - mn;
+      if (mx === r) h = ((gg - b) / dd) % 6; else if (mx === gg) h = (b - r) / dd + 2; else h = (r - gg) / dd + 4;
+      h = (h * 60 + 360) % 360;
+      bins[Math.floor(h / 10) % 36] += sat * sat * mx;
+    }
+    let best = 0, bv = 0;
+    for (let i = 0; i < 36; i++) { const v = bins[i] + 0.5 * (bins[(i + 35) % 36] + bins[(i + 1) % 36]); if (v > bv) { bv = v; best = i; } }
+    const hue = bv > 0 ? best * 10 + 5 : 285;           // sin color vivo: violeta de la casa
+    return 'hsl(' + hue + ',100%,60%)';
+  }
+
+  function buildNeon(img) {
+    const color = dominantColor(img);
+    const base = document.createElement('canvas'); base.width = base.height = S;
+    base.getContext('2d').drawImage(img, 0, 0, S, S);
+    const sil = document.createElement('canvas'); sil.width = sil.height = S;
+    const sg = sil.getContext('2d'); sg.drawImage(base, 0, 0);
+    sg.globalCompositeOperation = 'source-in'; sg.fillStyle = color; sg.fillRect(0, 0, S, S);
+    const OFF = 3000;                                    // truco de sombra: se dibuja lejos y la sombra cae dentro
+    function layer(blur, passes) {
+      const c = document.createElement('canvas'); c.width = c.height = P;
+      const g = c.getContext('2d');
+      g.shadowColor = color; g.shadowBlur = blur; g.shadowOffsetX = OFF; g.shadowOffsetY = 0;
+      for (let i = 0; i < passes; i++) g.drawImage(sil, PAD - OFF, PAD);
+      g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetX = 0;
+      g.globalCompositeOperation = 'destination-out';  // el interior se quita: solo queda el halo exterior
+      g.drawImage(base, PAD, PAD);
+      return c;
+    }
+    return { tight: layer(7, 3), mid: layer(18, 3), wide: layer(36, 3) };
+  }
+
+  window.drawIslandNeon = function (isl, img, size) {
+    let n = neonCache.get(img);
+    if (n === undefined) { try { n = buildNeon(img); } catch (e) { n = null; } neonCache.set(img, n); }
+    if (!n) return;
+    const vw = window.innerWidth, vh = window.innerHeight, cam = G.camera;
+    const m = size * 0.9;
+    if (isl.x < cam.x - m || isl.x > cam.x + vw + m || isl.y < cam.y - m || isl.y > cam.y + vh + m) return;
+    const t = G.time, ph = isl.x * 0.013 + isl.y * 0.007, k = size / S;
+    const put = (c, a, sc) => { const w = P * k * sc; ctx.globalAlpha = a; ctx.drawImage(c, isl.x - w / 2, isl.y - w / 2, w, w); };
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const lap = Math.sin(t * 1.7 + ph);
+    put(n.tight, 0.62 + 0.28 * lap, 1 + 0.010 * lap);                   // la orilla respira y cabecea
+    put(n.mid, 0.34 + 0.20 * Math.sin(t * 1.1 + ph + 1.3), 1 + 0.022 * Math.sin(t * 0.9 + ph));
+    for (let i = 0; i < 3; i++) {                                       // tres olas que salen de la costa y se desvanecen
+      const f = (t * 0.30 + ph / 6.283 + i / 3) % 1;
+      put(n.wide, Math.sin(Math.PI * f) * 0.55, 1 + 0.16 * f);
+    }
+    ctx.restore();
+  };
+
+  /* ============================================================
+     5) MOTOR DAÑADO + SACRIFICIO DE MONEDA
+     ============================================================ */
+  function tierTime(p) {                  // segundos para llegar a 5 nudos según el casco
+    const f = p.hp / p.maxHp;
+    if (f > 0.75) return 0;               // 76-100 %: motor normal
+    if (f > 0.50) return 4;               // 51-75 %
+    if (f > 0.25) return 5;               // 26-50 %
+    return 6;                             // 1-25 %
+  }
+  window.playerSpeedCap = function (p, dt, active) {
+    if (p.burnT > 0) return 500;                                   // 10 nudos mientras dura el sacrificio
+    const T = tierTime(p);
+    if (T === 0) { p.ramp = 1; return 250; }
+    const Teff = p.afterT > 0 ? T / 2 : T;                         // tras quemar una moneda, el motor arranca el doble de rápido
+    p.ramp = active ? Math.min(1, (p.ramp || 0) + dt / Teff) : Math.max(0, (p.ramp || 0) - 0.6 * dt);
+    return 250 * (0.2 + 0.8 * p.ramp);
+  };
+
+  let burnBusy = false, burnCool = 0, lastTier = 0;
+  function burn() {
+    const p = G.player;
+    if (!G.started || p.respawnT > 0) return;
+    if ((p.holdMicros | 0) < 1000) { toast('No tienes monedas en la bodega para sacrificar.'); return; }
+    if (burnBusy || G.time < burnCool) return;
+    burnBusy = true; NET.busy(1);
+    NET.post('/api/game/burn').then((res) => {
+      burnBusy = false; NET.busy(-1);
+      if (!res.ok) { toast(res.error || 'No se pudo sacrificar la moneda.'); return; }
+      p.holdMicros = res.held;
+      p.burnT = 1.0; p.afterT = 8; p.ramp = Math.max(p.ramp || 0, 0.6); burnCool = G.time + 2;
+      burst(p.x, p.y, '#ff7a1a', 36, 260, 0.9); burst(p.x, p.y, '#ffd700', 18, 180, 0.7);
+      addFloatText(p.x, p.y - 30, '🔥 -$0.001', '#ffb347');
+      AudioSys.tone(260, 0.6, 'sawtooth', 0.12, 1100);
+      toast('🔥 Moneda sacrificada: ¡a 10 nudos! Tu motor arranca el doble de rápido durante 8 s.');
+      NET.poll();
+    });
+  }
+  $('burnBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); burn(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key && e.key.toLowerCase() === 'b' && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) burn();
+  });
+
+  /* ============================================================
+     2) MONSTRUOS MARINOS (solo atacan a barcos de usuarios reales)
+     ============================================================ */
+  const MON_R = 270, MON_GRIP = 3.0;
+  let monsters = null;
+
+  function initMonsters() {
+    monsters = [];
+    for (let tries = 0; tries < 400 && monsters.length < 4; tries++) {
+      const x = rand(380, WORLD - 380), y = rand(380, WORLD - 380);
+      if (inIsland(x, y, 200) || portBlocks(x, y, 480)) continue;
+      if (monsters.some((m) => dist(x, y, m.hx, m.hy) < 1000)) continue;
+      monsters.push({ hx: x, hy: y, x: x, y: y, ph: rand(0, TAU), grab: 0, state: 'lurk', gripT: 0, cool: 0, fed: 0, look: 0 });
+    }
+  }
+
+  if (window.CIBER_PIRATA) window.CIBER_PIRATA.getMonsters = function () { return monsters; };
+
+  function updateMonsters(dt) {
+    if (!monsters) initMonsters();
+    const p = G.player, t = G.time;
+    const safe = !p || p.respawnT > 0 || p.shieldT > 0 || inPort(p.x, p.y);
+    const sp = p ? Math.hypot(p.vx, p.vy) : 0;
+    const speedFrac = Math.min(1, sp / 250);
+    let maxGrab = 0, gripping = null;
+    for (const m of monsters) {
+      m.x = m.hx + Math.cos(t * 0.15 + m.ph) * 120; m.y = m.hy + Math.sin(t * 0.11 + m.ph) * 90;   // merodea en círculos lentos
+      m.cool = Math.max(0, m.cool - dt); m.fed = Math.max(0, m.fed - dt);
+      const d = p ? dist(p.x, p.y, m.x, m.y) : 1e9;
+      m.look = p ? Math.atan2(p.y - m.y, p.x - m.x) : 0;
+      if (m.state === 'lurk') {
+        if (!safe && m.cool <= 0 && d < MON_R) {
+          // Cuanto más cerca y más despacio pasa el barco, más rápido lo agarra. A toda vela y lejos, se libra.
+          const prox = Math.pow(1 - d / MON_R, 1.5);
+          m.grab += prox * (2.2 - 1.6 * speedFrac) * dt;
+        } else m.grab -= 0.6 * dt;
+        m.grab = clamp(m.grab, 0, 1.2);
+        if (m.grab >= 1) {
+          m.state = 'grip'; m.gripT = MON_GRIP;
+          AudioSys.tone(70, 0.9, 'sawtooth', 0.2, 40);
+          toast('🐙 ¡EL MONSTRUO MARINO TE ATRAPÓ! Sacrifica una moneda (B) para zafarte.');
+        }
+      } else {                                                   // 'grip'
+        if (safe) { m.state = 'lurk'; m.grab = 0; continue; }
+        if (p.burnT > 0) {                                        // el impulso lo suelta
+          m.state = 'lurk'; m.grab = 0; m.cool = 8;
+          toast('¡Te zafaste del monstruo! Huye antes de que vuelva a por ti.');
+          continue;
+        }
+        const pull = Math.min(1, 2.2 * dt);
+        p.x += (m.x - p.x) * pull * 0.6; p.y += (m.y - p.y) * pull * 0.6;
+        p.vx *= Math.pow(0.02, dt); p.vy *= Math.pow(0.02, dt);
+        m.gripT -= dt; gripping = m;
+        if (Math.random() < 0.5) G.particles.push({ x: p.x + rand(-14, 14), y: p.y + rand(-14, 14), vx: rand(-30, 30), vy: rand(-30, 30), life: 0.6, maxLife: 0.6, color: '#ff3cac', size: 3 });
+        if (m.gripT <= 0) {
+          m.state = 'lurk'; m.grab = 0; m.cool = 12; m.fed = 2.5;
+          p._monsterKill = true;
+          PlatformAPI.destroyShip(p);
+          p._monsterKill = false;
+          toast('🐙 El monstruo marino hundió tu barco.');
+          continue;
+        }
+      }
+      maxGrab = Math.max(maxGrab, m.grab);
+    }
+    const w = $('monsterWarn');
+    if (gripping) {
+      const coin = (p.holdMicros | 0) >= 1000;
+      w.className = 'grip'; w.textContent = coin
+        ? '🐙 ¡ATRAPADO! Pulsa B / 🔥 y sacrifica una moneda · te hunde en ' + Math.max(0, gripping.gripT).toFixed(1) + ' s'
+        : '🐙 ¡ATRAPADO SIN MONEDAS! Te hunde en ' + Math.max(0, gripping.gripT).toFixed(1) + ' s';
+    } else if (maxGrab > 0.2 && !safe) {
+      w.className = ''; w.textContent = '⚠ MONSTRUO MARINO CERCA — ¡acelera y aléjate!';
+    } else w.className = 'hidden';
+  }
+
+  function tentacle(m, i, N, t, near) {
+    const base = i / N * TAU + t * 0.18 + m.ph;
+    const len = 108 + 20 * Math.sin(t * 1.4 + i * 1.7);
+    ctx.beginPath();
+    const pts = [];
+    for (let s = 0; s <= 14; s++) {
+      const u = s / 14;
+      let a = base + Math.sin(t * 2.1 + i * 1.3 + u * 5) * 0.38 * u;
+      if (near > 0) { const diff = angDiff(a, m.look); if (Math.abs(diff) < 1.7) a += diff * Math.min(1, near) * u * 0.55; }   // las más cercanas se estiran hacia el barco
+      const r = 24 + u * len;
+      pts.push([m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, u]);
+    }
+    for (let s = 1; s < pts.length; s++) {
+      ctx.lineWidth = 17 * (1 - pts[s][2]) + 2.5;
+      ctx.strokeStyle = s % 2 ? '#6a28b8' : '#5a1fa3';
+      ctx.beginPath(); ctx.moveTo(pts[s - 1][0], pts[s - 1][1]); ctx.lineTo(pts[s][0], pts[s][1]); ctx.stroke();
+    }
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,60,172,0.9)';          // filo neón de la ventosa
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+    ctx.stroke();
+  }
+
+  window.drawMonsters = function () {
+    if (!monsters || !G.started) return;
+    const t = G.time, vw = window.innerWidth, vh = window.innerHeight, cam = G.camera;
+    for (const m of monsters) {
+      if (m.x < cam.x - 300 || m.x > cam.x + vw + 300 || m.y < cam.y - 300 || m.y > cam.y + vh + 300) continue;
+      const near = m.state === 'grip' ? 1.5 : m.grab;
+      ctx.save();
+      const sh = ctx.createRadialGradient(m.x, m.y, 10, m.x, m.y, 170);        // sombra oscura bajo el agua
+      sh.addColorStop(0, 'rgba(20,0,40,0.55)'); sh.addColorStop(1, 'rgba(20,0,40,0)');
+      ctx.fillStyle = sh; ctx.fillRect(m.x - 170, m.y - 170, 340, 340);
+      ctx.strokeStyle = 'rgba(255,60,172,' + (0.25 + 0.15 * Math.sin(t * 2 + m.ph)) + ')'; ctx.lineWidth = 2;
+      for (let k = 0; k < 2; k++) { const f = (t * 0.5 + k * 0.5 + m.ph) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(m.x, m.y, 50 + f * 90, 0, TAU); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.lineCap = 'round';
+      for (let i = 0; i < 8; i++) tentacle(m, i, 8, t, near);
+      ctx.shadowColor = '#ff3cac'; ctx.shadowBlur = 22;                        // cabeza
+      const hg = ctx.createRadialGradient(m.x - 10, m.y - 12, 6, m.x, m.y, 50);
+      hg.addColorStop(0, '#5a1a9a'); hg.addColorStop(1, '#14052e');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(m.x, m.y, 48 + (m.fed > 0 ? 6 : 0), 44, m.look * 0.2, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff3cac'; ctx.stroke();
+      const eyeCol = near > 0.5 ? '#ff2a3c' : '#b7ff3c';                        // ojos: verdes, rojos si va a atrapar
+      const blink = (Math.sin(t * 0.9 + m.ph * 3) > 0.96) ? 0.15 : 1;
+      for (const sx of [-1, 1]) {
+        const ex = m.x + Math.cos(m.look) * 6 + sx * 17 * Math.cos(m.look + 1.57) * 0 + sx * 16, ey = m.y - 8 + Math.sin(m.look) * 5;
+        ctx.globalCompositeOperation = 'lighter';
+        const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, 30); eg.addColorStop(0, eyeCol); eg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.55; ctx.fillStyle = eg; ctx.fillRect(ex - 30, ey - 30, 60, 60);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = eyeCol; ctx.beginPath(); ctx.ellipse(ex, ey, 8, 8 * blink, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#0a0014'; ctx.beginPath(); ctx.ellipse(ex + Math.cos(m.look) * 2.5, ey + Math.sin(m.look) * 2.5, 3, 5 * blink, 0, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+  };
+
+  /* ============================================================
+     3) MÚSICA Y CAMPANA
+     ============================================================ */
+  const music = new Audio('static/audio/music.mp3');
+  music.loop = true; music.preload = 'none';
+  music.addEventListener('ended', () => { music.currentTime = 0; music.play().catch(() => {}); });   // bucle de respaldo
+  const bell = new Audio('static/audio/campana.mp3');
+  bell.preload = 'auto'; bell.volume = 0.85;
+  let musicOn = lsGet('cp_music_on', '1') !== '0';
+  let musicVol = Math.min(1, Math.max(0, parseFloat(lsGet('cp_music_vol', '0.35')) || 0));
+  const volEl = $('musicVol'), mBtn = $('musicBtn');
+  volEl.value = Math.round(musicVol * 100);
+  function paintMusic() { music.volume = musicVol; mBtn.textContent = (musicOn && musicVol > 0) ? '🎵' : '🔇'; mBtn.title = musicOn ? 'Apagar la música' : 'Encender la música'; }
+  function playMusic() { if (musicOn && G.started) music.play().catch(() => {}); }
+  paintMusic();
+  mBtn.addEventListener('click', () => {
+    musicOn = !musicOn; lsSet('cp_music_on', musicOn ? '1' : '0'); paintMusic();
+    if (musicOn) { if (musicVol === 0) { musicVol = 0.35; volEl.value = 35; paintMusic(); } playMusic(); } else music.pause();
+  });
+  volEl.addEventListener('input', () => {
+    musicVol = volEl.value / 100; lsSet('cp_music_vol', String(musicVol)); paintMusic();
+    if (musicVol > 0 && musicOn && music.paused) playMusic();
+  });
+  $('playBtn').addEventListener('click', () => { playMusic(); });                  // el clic de ZARPAR es el gesto que permite el audio
+  document.addEventListener('pointerdown', () => { if (musicOn && G.started && music.paused) playMusic(); }, { passive: true });
+
+  window.onPortArrive = function () {
+    if (!AudioSys.muted) { try { bell.currentTime = 0; bell.play().catch(() => {}); } catch (e) { /* el navegador bloqueó el audio */ } }
+    NET.post('/api/game/stat', { event: 'dock' });
+  };
+
+  /* ============================================================
+     4) ESTADÍSTICAS
+     ============================================================ */
+  const KILL_LABELS = { ai0: 'El Demonio Rojo', ai1: 'El Velero Vampiro', ai2: 'El Barco Fantasma', ai3: 'El Cascarón Oxidado',
+    generic: 'Barco Enemigo', sim0: 'La Perla Negra (SIM)', sim1: 'Capitana Rosa (SIM)', sim2: 'El Tiburón (SIM)' };
+  function killKey(e) {
+    if (e.kind === 'sim') { const i = SIM_NAMES.findIndex((s) => s.name === e.name); return 'sim' + Math.max(0, i); }
+    if (e.typeIdx !== null && e.typeIdx !== undefined && e.typeIdx >= 0) return 'ai' + e.typeIdx;
+    return 'generic';
+  }
+  window.onPlayerKill = function (e) {
+    addFloatText(e.x, e.y - 44, '+1 hundido', '#b7ff3c');
+    NET.post('/api/game/stat', { event: 'kill', type: killKey(e) });
+  };
+  const wrapDestroy = PlatformAPI.destroyShip.bind(PlatformAPI);
+  PlatformAPI.destroyShip = function (ship) {
+    const r = wrapDestroy(ship);
+    if (r.ok && ship && ship.kind === 'player') NET.post('/api/game/stat', { event: 'death', cause: ship._monsterKill ? 'monster' : 'ship' });
+    return r;
+  };
+
+  const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return h ? h + ' h ' + m + ' min' : (m ? m + ' min ' + x + ' s' : x + ' s'); };
+  let lastStats = null;
+  function renderStats(s) {
+    lastStats = s;
+    $('stCaptain').textContent = s.user;
+    const max = Math.max(1, ...Object.values(s.kills));
+    const rows = Object.keys(KILL_LABELS).map((k) => {
+      const n = s.kills[k] || 0;
+      return '<div class="st-row"><span>' + KILL_LABELS[k] + '</span><div class="st-bar"><i style="width:' + Math.round(n / max * 100) + '%"></i></div><b>' + n + '</b></div>';
+    }).join('');
+    $('stBody').innerHTML =
+      '<div class="st-grid">' +
+      '<div class="st-box"><small>BARCOS HUNDIDOS</small><b>' + s.total_kills + '</b></div>' +
+      '<div class="st-box"><small>TIEMPO JUGADO</small><b>' + fmtDur(s.play_seconds) + '</b></div>' +
+      '<div class="st-box"><small>RITMO</small><b>' + (s.kills_per_hour === null ? '—' : s.kills_per_hour + ' / h') + '</b></div>' +
+      '<div class="st-box"><small>SESIÓN ACTUAL</small><b>' + fmtDur(s.session_seconds) + '</b></div>' +
+      '<div class="st-box"><small>SESIÓN MÁS LARGA</small><b>' + fmtDur(s.longest_session) + '</b></div>' +
+      '<div class="st-box"><small>ATRAQUES EN PUERTO</small><b>' + s.dockings + '</b></div>' +
+      '<div class="st-box"><small>HUNDIDO POR BARCOS</small><b>' + s.deaths_ship + '</b></div>' +
+      '<div class="st-box"><small>HUNDIDO POR MONSTRUOS</small><b>' + s.deaths_monster + '</b></div>' +
+      '<div class="st-box"><small>COFRES REALES COBRADOS</small><b>' + s.chests_paid + '</b></div>' +
+      '<div class="st-box"><small>MONEDAS SACRIFICADAS</small><b>' + s.burns + '</b></div>' +
+      '</div><h3 style="margin:6px 0;font-size:13px;letter-spacing:.1em;color:#8fa6d6">BARCOS HUNDIDOS POR TIPO</h3>' + rows;
+  }
+  function openStats() {
+    $('statsPanel').classList.remove('hidden'); $('shareMsg').textContent = '';
+    fetch('/api/game/stats', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then((r) => r.json()).then((s) => { if (s.ok) renderStats(s); else $('stBody').textContent = s.error || 'No se pudieron cargar.'; },
+        () => { $('stBody').textContent = 'Sin conexión con el servidor.'; });
+  }
+  $('statsBtn').addEventListener('click', openStats);
+  $('closeStats').addEventListener('click', () => $('statsPanel').classList.add('hidden'));
+  $('statsPanel').addEventListener('click', (e) => { if (e.target.id === 'statsPanel') $('statsPanel').classList.add('hidden'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('statsPanel').classList.add('hidden'); });
+  $('shareStats').addEventListener('click', () => {
+    const s = lastStats; if (!s) return;
+    const kills = Object.keys(KILL_LABELS).filter((k) => s.kills[k]).map((k) => KILL_LABELS[k] + ' ×' + s.kills[k]).join(', ') || 'ninguno todavía';
+    const txt = '🏴‍☠️ CIBER-PIRATA · Capitán ' + s.user + '\n' +
+      '⚓ Barcos hundidos: ' + s.total_kills + ' (' + kills + ')\n' +
+      '⏱ Tiempo jugado: ' + fmtDur(s.play_seconds) + ' · sesión más larga: ' + fmtDur(s.longest_session) + '\n' +
+      (s.kills_per_hour === null ? '' : '⚡ Ritmo: ' + s.kills_per_hour + ' barcos por hora\n') +
+      '🐙 Hundido por monstruos: ' + s.deaths_monster + ' veces · 💰 Cofres cobrados: ' + s.chests_paid + '\n' +
+      '¿Puedes superarme? ' + location.origin + '/juego';
+    const done = () => { $('shareMsg').textContent = '¡Copiado! Pégalo en el grupo de la comunidad.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => { $('shareMsg').textContent = 'No se pudo copiar.'; });
+    else { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { /* nada */ } ta.remove(); }
+  });
+
+  /* ============================================================
+     Bucle de extras (lo llama game.js cada frame)
+     ============================================================ */
+  window.updateExtras = function (dt) {
+    const p = G.player;
+    updateMonsters(dt);
+    if (p.afterT > 0) p.afterT -= dt;
+    if (p.burnT > 0 && Math.random() < 0.9) {                        // llamarada de popa
+      G.particles.push({ x: p.x - Math.cos(p.angle) * 34 + rand(-5, 5), y: p.y - Math.sin(p.angle) * 34 + rand(-5, 5),
+        vx: -Math.cos(p.angle) * 120 + rand(-40, 40), vy: -Math.sin(p.angle) * 120 + rand(-40, 40), life: 0.5, maxLife: 0.5,
+        color: Math.random() < 0.5 ? '#ff7a1a' : '#ffd700', size: 4.5 });
+    }
+    const tier = tierTime(p), tag = $('engineTag');
+    if (tier > 0 && p.respawnT <= 0) {
+      const fixed = p.afterT > 0;
+      tag.className = fixed ? 'fixed' : '';
+      tag.textContent = fixed ? '🔥 MOTOR EMPUJADO · 0→5 nudos en ' + (tier / 2) + ' s'
+                              : '⚠ CASCO DAÑADO · 0→5 nudos en ' + tier + ' s (quema una moneda con B para acelerar el doble)';
+      if (tier > lastTier) toast('Casco dañado: tu motor tarda ' + tier + ' s en llegar a 5 nudos. Atraca en un puerto para repararlo.');
+    } else tag.className = 'hidden';
+    lastTier = tier;
+    $('burnBtn').classList.toggle('ready', (p.holdMicros | 0) >= 1000 && p.respawnT <= 0 && !burnBusy);
+    $('speedGroup').classList.toggle('overdrive', playerKnots() > 5.3);
+  };
+})();

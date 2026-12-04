@@ -1,0 +1,51 @@
+/* Luces extra del juego (neón en HUD, bordes de pantalla y botones) */
+#fxEdge { position:fixed; inset:0; z-index:4; pointer-events:none; transition:box-shadow .4s, opacity .4s; opacity:0; }
+#fxEdge.rain { opacity:1; box-shadow:inset 0 0 90px rgba(255,215,0,.28), inset 0 0 220px rgba(255,215,0,.10); animation:fxPulse 1.6s ease-in-out infinite; }
+#fxEdge.hot  { opacity:1; box-shadow:inset 0 0 90px rgba(255,90,20,.40), inset 0 0 240px rgba(255,42,109,.16); animation:fxPulse .9s ease-in-out infinite; }
+@keyframes fxPulse { 50% { filter:brightness(1.6); } }
+#hud { box-shadow:0 0 22px rgba(0,243,255,.28), inset 0 0 18px rgba(0,243,255,.10); }
+.hud-stat .val { text-shadow:0 0 10px currentColor; }
+#walletVal, #seaFundVal { text-shadow:0 0 14px rgba(255,215,0,.9), 0 0 28px rgba(255,215,0,.4); }
+button.btn-gold, .btn-gold { box-shadow:0 0 18px rgba(255,215,0,.45); animation:fxBtn 2.4s ease-in-out infinite; }
+button.btn-cyan, .btn-cyan { box-shadow:0 0 16px rgba(0,243,255,.45); }
+@keyframes fxBtn { 50% { box-shadow:0 0 32px rgba(255,215,0,.8); } }
+#introCard { box-shadow:0 0 50px rgba(0,243,255,.25), 0 0 120px rgba(181,55,242,.18); }
+#introCard h1 { text-shadow:0 0 18px rgba(255,215,0,.9), 0 0 40px rgba(255,215,0,.45); }
+#rainBanner.show { box-shadow:0 0 40px rgba(255,215,0,.6); }
+a.btn-ghost { color:#eaf6ff; border:1px solid rgba(0,243,255,.5); padding:10px 16px; border-radius:10px; }
+
+/* ---- Burbuja de aviso, motor, quemar moneda, audio, estadísticas ---- */
+#burnBtn { position:fixed; right:20px; bottom:292px; z-index:22; width:72px; height:72px; border-radius:50%; border:2px solid #ff7a1a;
+  background:radial-gradient(circle at 35% 30%, #ffb347, #c4410a 70%); color:#fff; font:700 10px/1.15 'Rajdhani','Inter',sans-serif; letter-spacing:.04em;
+  cursor:pointer; opacity:.35; filter:grayscale(.6); transition:opacity .2s, filter .2s, transform .1s; box-shadow:0 0 10px rgba(255,122,26,.3); }
+#burnBtn.ready { opacity:1; filter:none; box-shadow:0 0 22px rgba(255,122,26,.85); animation:fxBtn 1.6s ease-in-out infinite; }
+#burnBtn:active { transform:scale(.93); }
+#engineTag { position:fixed; left:50%; top:150px; transform:translateX(-50%); z-index:21; padding:6px 14px; border-radius:999px; font:700 12px 'Rajdhani','Inter',sans-serif;
+  letter-spacing:.08em; background:rgba(40,8,12,.8); border:1px solid #ff5c7a; color:#ffb3c1; box-shadow:0 0 14px rgba(255,92,122,.5); pointer-events:none; }
+#engineTag.fixed { border-color:#ffd700; color:#ffe58a; box-shadow:0 0 14px rgba(255,215,0,.6); }
+#monsterWarn { position:fixed; left:50%; top:190px; transform:translateX(-50%); z-index:23; padding:10px 18px; border-radius:12px; text-align:center; max-width:90vw;
+  font:700 15px 'Rajdhani','Inter',sans-serif; letter-spacing:.05em; color:#fff; background:rgba(60,6,40,.85); border:1px solid #ff3cac;
+  box-shadow:0 0 26px rgba(255,60,172,.7); pointer-events:none; }
+#monsterWarn.grip { background:rgba(90,0,20,.92); border-color:#ff2a3c; box-shadow:0 0 40px rgba(255,42,60,.9); animation:fxPulse .5s ease-in-out infinite; }
+#speedGroup.overdrive #speedVal { color:#ff9d3c; text-shadow:0 0 14px #ff7a1a, 0 0 30px #ff7a1a; }
+#audioBox { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:22; display:flex; align-items:center; gap:8px; padding:6px 12px;
+  border-radius:999px; background:rgba(8,12,34,.78); border:1px solid rgba(0,243,255,.45); box-shadow:0 0 14px rgba(0,243,255,.3); }
+#audioBox button { background:none; border:0; font-size:18px; cursor:pointer; filter:drop-shadow(0 0 6px rgba(0,243,255,.7)); }
+#audioBox input[type=range] { width:110px; accent-color:#00f3ff; }
+#statsPanel { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(3,5,18,.72); backdrop-filter:blur(4px); }
+#statsPanel.hidden { display:none; }
+.stats-card { position:relative; width:min(560px,94vw); max-height:88vh; overflow:auto; padding:22px; border-radius:16px; color:#eaf6ff;
+  background:linear-gradient(160deg,#0d1636,#0a0f26); border:1px solid rgba(0,243,255,.5); box-shadow:0 0 50px rgba(0,243,255,.3), 0 0 110px rgba(181,55,242,.2); }
+.stats-card h2 { font:800 18px 'Orbitron','Rajdhani',sans-serif; margin:0 28px 14px 0; color:#ffd700; text-shadow:0 0 14px rgba(255,215,0,.6); }
+.stats-card h2 span { color:#00f3ff; }
+#closeStats { position:absolute; right:12px; top:10px; background:none; border:0; color:#9fb4d9; font-size:20px; cursor:pointer; }
+.st-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+.st-box { padding:10px 12px; border-radius:10px; background:rgba(0,243,255,.06); border:1px solid rgba(0,243,255,.25); }
+.st-box small { display:block; font-size:10px; letter-spacing:.08em; color:#8fa6d6; }
+.st-box b { font:800 18px 'Orbitron','Rajdhani',sans-serif; color:#fff; text-shadow:0 0 10px rgba(0,243,255,.6); }
+.st-row { display:grid; grid-template-columns:150px 1fr 34px; gap:8px; align-items:center; font-size:13px; margin:5px 0; }
+.st-bar { height:9px; border-radius:6px; background:rgba(255,255,255,.07); overflow:hidden; }
+.st-bar i { display:block; height:100%; background:linear-gradient(90deg,#00f3ff,#b537f2); box-shadow:0 0 10px rgba(0,243,255,.8); }
+.stats-actions { margin-top:14px; display:flex; align-items:center; gap:12px; }
+#shareMsg { font-size:12px; color:#b7ff3c; }
+@media (max-width:760px) { #burnBtn { bottom:276px; right:14px; width:62px; height:62px; font-size:9px; } .st-row { grid-template-columns:110px 1fr 28px; } #audioBox input[type=range]{ width:80px; } }
