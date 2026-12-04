@@ -1420,31 +1420,34 @@ function updateCamera(dt) {
 /* Olas en capas ELIMINADAS 2026-12-04 (Bro: se veían feas). El mar queda
    solo con el degradado, los brillos de neón, las corrientes y las motitas. */
 /* Corrientes marinas animadas: bandas de color que fluyen por el agua */
-/* Corrientes (muestra 3 elegida por Bro, 2026-12-04, intensidad MEDIA):
-   líneas de color que fluyen como corrientes marinas y dejan estela.
-   6 corrientes (cian, violeta, verde, magenta); la onda viaja en
-   horizontal y el degradado a lo largo de la línea hace la estela
-   (cabeza brillante, cola que se desvanece). Van ancladas a la cámara
-   para que siempre se vean igual en todo el mar: no sirven para
-   orientarse, solo dan movimiento. */
+/* Corrientes (muestra 3 elegida por Bro, 2026-12-04, intensidad MEDIA
+   subida a VISIBLE 2026-12-04: Bro no las veía en su pantalla, estaban
+   demasiado tenues): líneas de color que fluyen como corrientes marinas
+   y dejan estela. 8 corrientes (cian, violeta, verde, magenta); la onda
+   viaja en horizontal y el degradado a lo largo de la línea hace la
+   estela. Cada línea se dibuja dos veces: un resplandor ancho tenue y
+   la línea principal más fuerte. Van ancladas a la cámara para que
+   siempre se vean igual en todo el mar: no sirven para orientarse,
+   solo dan movimiento. */
 function drawCurrents(vw, vh) {
   const t = G.time;
-  const cols = ['0,243,255', '181,55,242', '55,255,157', '255,60,172', '0,243,255', '181,55,242'];
+  const cols = ['0,243,255', '181,55,242', '55,255,157', '255,60,172', '0,243,255', '181,55,242', '55,255,157', '255,60,172'];
   const x0 = G.camera.x - 40, x1 = G.camera.x + vw + 40;
-  for (let i = 0; i < 6; i++) {
-    const yBase = G.camera.y + ((i * 277 + t * (10 + i * 3)) % (vh + 300)) - 150;
+  for (let i = 0; i < 8; i++) {
+    const yBase = G.camera.y + ((i * 211 + t * (10 + i * 3)) % (vh + 300)) - 150;
     const grad = ctx.createLinearGradient(x0, 0, x1, 0);
     grad.addColorStop(0, 'rgba(' + cols[i] + ',0)');
-    grad.addColorStop(0.3, 'rgba(' + cols[i] + ',0.15)');
-    grad.addColorStop(0.7, 'rgba(' + cols[i] + ',0.15)');
+    grad.addColorStop(0.3, 'rgba(' + cols[i] + ',0.30)');
+    grad.addColorStop(0.7, 'rgba(' + cols[i] + ',0.30)');
     grad.addColorStop(1, 'rgba(' + cols[i] + ',0)');
-    ctx.strokeStyle = grad; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.lineCap = 'round';
     ctx.beginPath();
     for (let x = x0; x <= x1; x += 24) {
       const y = yBase + Math.sin(x * 0.006 + t * (0.9 + i * 0.12) + i * 2.1) * 18;
       if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(' + cols[i] + ',0.07)'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.strokeStyle = grad; ctx.lineWidth = 4; ctx.stroke();
   }
 }
 function drawPorts() {
