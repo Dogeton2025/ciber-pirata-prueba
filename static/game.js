@@ -188,15 +188,6 @@ const SPRITE_IMGS = {};
     SPRITE_IMGS[key] = img;
   }
 })();
-/* ---- Baldosa de océano (fondo del mar, 512×512, repite sin costuras) ---- */
-const OCEAN_TILE = (typeof Image !== 'undefined') ? new Image() : null;
-if (OCEAN_TILE) OCEAN_TILE.src = 'static/assets/baldosa-oceano.png';
-let oceanPattern = null;
-function oceanTilePattern() {
-  if (oceanPattern || !OCEAN_TILE || !OCEAN_TILE.complete || !OCEAN_TILE.naturalWidth) return oceanPattern;
-  try { oceanPattern = ctx.createPattern(OCEAN_TILE, 'repeat'); } catch (e) { oceanPattern = null; }
-  return oceanPattern;
-}
 /* Fracción del PNG que ocupa cada variante de isla (medida en el alfa):
    el tamaño en el mundo es 2r / fill para que la roca calce con su radio. */
 const ISLA_FILL = { grande: 0.930, grietas: 0.970, mediana: 0.861, islote: 0.805 };
@@ -1917,13 +1908,6 @@ function render() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
   ctx.save();
   ctx.translate(-G.camera.x, -G.camera.y);
-  // Baldosa de océano: cubre el mar visible con la textura 512×512 (fija al mundo, repite sin costuras).
-  // Si aún no cargó, queda el degradado de fondo.
-  const oceanPat = oceanTilePattern();
-  if (oceanPat) {
-    ctx.fillStyle = oceanPat;
-    ctx.fillRect(G.camera.x - 512, G.camera.y - 512, vw + 1024, vh + 1024);
-  }
   // Manchas de luz neón (variación de color del agua)
   const glows = [[1200, 1600, '#b537f2'], [2800, 2900, '#00f3ff'], [2000, 700, '#37ff9d']];
   for (const gl of glows) {
