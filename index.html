@@ -9,8 +9,8 @@
 <meta name="theme-color" content="#050814">
 <title>Ciber-Pirata: Mar de Comisiones · Pirata Coin</title>
 <link rel="icon" href="static/assets/moneda-oro.webp">
-<link rel="stylesheet" href="static/game.css?v=20261204q">
-<link rel="stylesheet" href="static/game-fx.css?v=20261204q">
+<link rel="stylesheet" href="static/game.css?v=20261204r">
+<link rel="stylesheet" href="static/game-fx.css?v=20261204r">
 </head>
 <body data-user="Tester" data-csrf="demo">
 
@@ -106,6 +106,16 @@
 </div>
 
 <canvas id="minimap" width="170" height="170"></canvas>
+<div id="mapLegend">● Tú &nbsp;■ Cofre &nbsp;● Rival &nbsp;○ Puerto &nbsp;● Isla</div>
+
+<!-- Panel de pruebas (versión de prueba) -->
+<div id="testTab">🧪 PRUEBAS</div>
+<div id="testPanel" class="panel hidden">
+  <h2>🧪 MODO PRUEBAS</h2>
+  <div class="sub">Simulador — solo para probar el juego.</div>
+  <button id="btnRainNow">🪙 Llover dinero ahora<br><span style="font-weight:400;font-size:12px">Lluvia inmediata: banner + estrellas + 2 impactos con cofres cayendo</span></button>
+  <button id="btnFundRain">🌊 Llover Fondo del Mar<br><span style="font-weight:400;font-size:12px">Lluvia del Fondo: 10 cofres reales con oro en el mar</span></button>
+</div>
 
 <!-- Pantalla de inicio -->
 <div id="introOverlay">
@@ -131,9 +141,9 @@
 </div>
 
 
-<script src="static/game.js?v=20261204q"></script>
-<script src="static/game-demo.js?v=20261204q"></script>
-<script src="static/game-net.js?v=20261204q"></script>
-<script src="static/game-extras.js?v=20261204q"></script>
+<script src="static/game.js?v=20261204r"></script>
+<script src="static/game-demo.js?v=20261204r"></script>
+<script src="static/game-net.js?v=20261204r"></script>
+<script src="static/game-extras.js?v=20261204r"></script>
 </body>
 </html>
