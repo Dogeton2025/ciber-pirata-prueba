@@ -138,6 +138,11 @@
 
   /* ---------- Efectos de luz extra (se suman con 'lighter') ---------- */
   const edge = document.getElementById('fxEdge');
+  // Bro, 2026-12-04: ya no veía el resplandor de bordes. El brillo de
+  // lluvia solo duraba lo que caían las estrellas (2-3 s) y con las
+  // lluvias ahora más espaciadas casi no se veía: se mantiene 8 s desde
+  // que empieza cada lluvia. El de botín caliente ya dura sus 45 s.
+  let rainGlowUntil = 0;
   function glow(x, y, r, rgb, a) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
@@ -184,8 +189,9 @@
     }
     ctx.restore();
     if (edge && p) {
+      if (G.falling.length > 0 || !!G.starfall) rainGlowUntil = G.time + 8;
       edge.classList.toggle('hot', p.hotLoot > 0);
-      edge.classList.toggle('rain', G.falling.length > 0 || !!G.starfall);
+      edge.classList.toggle('rain', G.time < rainGlowUntil);
     }
   };
 })();
