@@ -1417,34 +1417,8 @@ function updateCamera(dt) {
    de orientación en el mar — el jugador tiene que mirar el minimapa para
    saber dónde está. Queda solo el degradado de fondo, los brillos de neón,
    las olas, las corrientes y las motitas. */
-/* Olas en capas (muestra 1 elegida por Bro, 2026-12-04): tres bandas de mar
-   que se mueven una sobre otra, solo con relleno translúcido, SIN líneas
-   de cresta (Bro: las líneas se veían feas). Solo código, sin texturas.
-   La forma de la ola depende de la X del mundo (se mueve contigo al
-   navegar) y la banda, de la cámara. */
-function drawWaves(vw, vh) {
-  const t = G.time;
-  const x0 = G.camera.x - 20, x1 = G.camera.x + vw + 20;
-  const yBottom = G.camera.y + vh + 20;
-  const layers = [
-    { amp: 10, len: 0.020, sp: 0.9, y: 0.55, fill: 'rgba(0,243,255,0.16)' },
-    { amp: 14, len: 0.014, sp: 0.6, y: 0.65, fill: 'rgba(181,55,242,0.14)' },
-    { amp: 8,  len: 0.028, sp: 1.3, y: 0.75, fill: 'rgba(55,255,157,0.12)' },
-  ];
-  for (const L of layers) {
-    const yBase = G.camera.y + vh * L.y;
-    ctx.beginPath();
-    ctx.moveTo(x0, yBottom);
-    for (let x = x0; x <= x1; x += 6) {
-      const y = yBase + Math.sin(x * L.len + t * L.sp) * L.amp + Math.sin(x * L.len * 0.5 - t * L.sp * 0.7) * L.amp * 0.5;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(x1, yBottom);
-    ctx.closePath();
-    ctx.fillStyle = L.fill;
-    ctx.fill();
-  }
-}
+/* Olas en capas ELIMINADAS 2026-12-04 (Bro: se veían feas). El mar queda
+   solo con el degradado, los brillos de neón, las corrientes y las motitas. */
 /* Corrientes marinas animadas: bandas de color que fluyen por el agua */
 function drawCurrents(vw, vh) {
   const t = G.time;
@@ -1926,7 +1900,6 @@ function render() {
     ctx.fillStyle = rg;
     ctx.fillRect(gl[0] - r, gl[1] - r, r * 2, r * 2);
   }
-  drawWaves(vw, vh);
   drawCurrents(vw, vh);
   // Motitas de neón a la deriva
   for (const m of G.motes) {

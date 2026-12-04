@@ -132,6 +132,11 @@
   const MON_R = 270, MON_GRIP = 3.0;
   let monsters = null;
 
+  // Textura del Kraken (Bro, 2026-12-04): cabeza + 8 tentáculos con ojos
+  // verdes brillantes, fondo transparente.
+  const krakenImg = new Image();
+  krakenImg.src = 'static/assets/kraken.webp';
+
   function initMonsters() {
     monsters = [];
     for (let tries = 0; tries < 400 && monsters.length < 4; tries++) {
@@ -241,22 +246,35 @@
       ctx.strokeStyle = 'rgba(255,60,172,' + (0.25 + 0.15 * Math.sin(t * 2 + m.ph)) + ')'; ctx.lineWidth = 2;
       for (let k = 0; k < 2; k++) { const f = (t * 0.5 + k * 0.5 + m.ph) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(m.x, m.y, 50 + f * 90, 0, TAU); ctx.stroke(); }
       ctx.globalAlpha = 1; ctx.lineCap = 'round';
-      for (let i = 0; i < 8; i++) tentacle(m, i, 8, t, near);
-      ctx.shadowColor = '#ff3cac'; ctx.shadowBlur = 22;                        // cabeza
-      const hg = ctx.createRadialGradient(m.x - 10, m.y - 12, 6, m.x, m.y, 50);
-      hg.addColorStop(0, '#5a1a9a'); hg.addColorStop(1, '#14052e');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(m.x, m.y, 48 + (m.fed > 0 ? 6 : 0), 44, m.look * 0.2, 0, TAU); ctx.fill();
-      ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff3cac'; ctx.stroke();
-      const eyeCol = near > 0.5 ? '#ff2a3c' : '#b7ff3c';                        // ojos: verdes, rojos si va a atrapar
-      const blink = (Math.sin(t * 0.9 + m.ph * 3) > 0.96) ? 0.15 : 1;
-      for (const sx of [-1, 1]) {
-        const ex = m.x + Math.cos(m.look) * 6 + sx * 17 * Math.cos(m.look + 1.57) * 0 + sx * 16, ey = m.y - 8 + Math.sin(m.look) * 5;
-        ctx.globalCompositeOperation = 'lighter';
-        const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, 30); eg.addColorStop(0, eyeCol); eg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = 0.55; ctx.fillStyle = eg; ctx.fillRect(ex - 30, ey - 30, 60, 60);
-        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-        ctx.fillStyle = eyeCol; ctx.beginPath(); ctx.ellipse(ex, ey, 8, 8 * blink, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#0a0014'; ctx.beginPath(); ctx.ellipse(ex + Math.cos(m.look) * 2.5, ey + Math.sin(m.look) * 2.5, 3, 5 * blink, 0, 0, TAU); ctx.fill();
+      if (krakenImg.complete && krakenImg.naturalWidth > 0) {
+        // Textura del Kraken (Bro, 2026-12-04): cabeza + 8 tentáculos con
+        // ojos verdes brillantes. Gira despacio; cuando está a punto de
+        // atrapar (near>0) gira más rápido y crece un poco.
+        const sz = 340 * (1 + 0.10 * near);
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(t * (0.05 + 0.35 * near) + m.ph);
+        ctx.drawImage(krakenImg, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      } else {
+        // Respaldo si la textura aún no cargó: el Kraken dibujado con código.
+        for (let i = 0; i < 8; i++) tentacle(m, i, 8, t, near);
+        ctx.shadowColor = '#ff3cac'; ctx.shadowBlur = 22;                        // cabeza
+        const hg = ctx.createRadialGradient(m.x - 10, m.y - 12, 6, m.x, m.y, 50);
+        hg.addColorStop(0, '#5a1a9a'); hg.addColorStop(1, '#14052e');
+        ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(m.x, m.y, 48 + (m.fed > 0 ? 6 : 0), 44, m.look * 0.2, 0, TAU); ctx.fill();
+        ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff3cac'; ctx.stroke();
+        const eyeCol = near > 0.5 ? '#ff2a3c' : '#b7ff3c';                        // ojos: verdes, rojos si va a atrapar
+        const blink = (Math.sin(t * 0.9 + m.ph * 3) > 0.96) ? 0.15 : 1;
+        for (const sx of [-1, 1]) {
+          const ex = m.x + Math.cos(m.look) * 6 + sx * 17 * Math.cos(m.look + 1.57) * 0 + sx * 16, ey = m.y - 8 + Math.sin(m.look) * 5;
+          ctx.globalCompositeOperation = 'lighter';
+          const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, 30); eg.addColorStop(0, eyeCol); eg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.55; ctx.fillStyle = eg; ctx.fillRect(ex - 30, ey - 30, 60, 60);
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+          ctx.fillStyle = eyeCol; ctx.beginPath(); ctx.ellipse(ex, ey, 8, 8 * blink, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#0a0014'; ctx.beginPath(); ctx.ellipse(ex + Math.cos(m.look) * 2.5, ey + Math.sin(m.look) * 2.5, 3, 5 * blink, 0, 0, TAU); ctx.fill();
+        }
       }
       ctx.restore();
     }
