@@ -9,8 +9,8 @@
 <meta name="theme-color" content="#050814">
 <title>Ciber-Pirata: Mar de Comisiones · Pirata Coin</title>
 <link rel="icon" href="static/assets/moneda-oro.webp">
-<link rel="stylesheet" href="static/game.css?v=20261204d">
-<link rel="stylesheet" href="static/game-fx.css?v=20261204d">
+<link rel="stylesheet" href="static/game.css?v=20261204e">
+<link rel="stylesheet" href="static/game-fx.css?v=20261204e">
 </head>
 <body data-user="Tester" data-csrf="demo">
 
@@ -22,16 +22,17 @@
 <div id="hud">
   <div class="hud-group">
     <button id="pirataBtn" class="btn-gold" title="Ir a PIRATA COIN">☠ PIRATA COIN</button>
-    <div class="hud-stat"><span class="lbl">BILLETERA WEB</span><span id="walletVal" class="val gold">$0.000</span></div>
+    <div class="hud-stat"><span class="lbl">BILLETERA</span><span id="walletVal" class="val gold">$0.000</span></div>
     <div class="hud-group" id="speedGroup">
       <div class="hud-stat"><span class="lbl">⚡ VELOCIDAD</span><span id="speedVal" class="val speed-val">0.0 nudos</span>
         <div id="speedSegs"><span id="speedSeg0" class="seg"></span><span id="speedSeg1" class="seg"></span><span id="speedSeg2" class="seg"></span><span id="speedSeg3" class="seg"></span><span id="speedSeg4" class="seg"></span></div>
       </div>
     </div>
-    <div class="hud-stat"><span class="lbl">BODEGA (EN RIESGO)</span><span id="holdVal" class="val risk">$0.000</span></div>
+    <div class="hud-stat"><span class="lbl">BODEGA</span><span id="holdVal" class="val risk">$0.000</span></div>
     <div class="hud-stat hud-opt"><span class="lbl">CAPITÁN</span><span id="captainName" class="val gold">—</span></div>
     <button id="hudToggleBtn" title="Ver más / menos datos">＋ DATOS</button>
     <button id="fsBtn" title="Pantalla completa">⛶</button>
+    <button id="hideHudBtn" title="Ocultar toda la barra">✕ OCULTAR</button>
   </div>
   <div class="hud-group">
     <div id="portStatus">⚓ Puerto Abierto</div>
@@ -55,8 +56,9 @@
 <div id="dockBanner" class="hidden"><span>⚓ ATRACADO EN <span id="dockPortName"></span></span></div>
 
 <!-- Banner de lluvia de dinero (en flujo, debajo del banner de atraque) -->
-<div id="rainBanner"><div class="rb-title">🪙 ¡ESTÁ LLOVIENDO DINERO!</div><div class="rb-sub">Los cofres están cayendo al mar — ¡ve a por ellos!</div></div>
+<div id="rainBanner"><div class="rb-title">🪙 ¡LLUVIA DE COFRES!</div><div class="rb-sub">¡Ve a por ellos!</div></div>
 </div><!-- /#topStack -->
+<button id="showHudBtn" class="hidden" title="Mostrar la barra">☰ VER BARRA</button>
 
 <!-- (Panel de misiones eliminado 2026-12-03: las misiones viven en la
      página de Pirata Coin, no en el juego.) -->
@@ -125,7 +127,7 @@
 </div>
 
 
-<script src="static/game.js?v=20261204d"></script>
+<script src="static/game.js?v=20261204e"></script>
 <script src="static/game-demo.js"></script>
 <script src="static/game-net.js"></script>
 <script src="static/game-extras.js"></script>
