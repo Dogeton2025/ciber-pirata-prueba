@@ -16,8 +16,8 @@
     S.rains = S.rains.filter((r) => r.exp > t);
     if (S.fund >= 10000) {                                          // el Fondo del Mar llegó a $0.010: llueven 10 cofres
       S.fund -= 10000; const id = S.rainId++;
-      S.rains.push({ id, at: t, exp: t + 240, decoys: Array.from({ length: 30 }, () => [rnd(250, 3750), rnd(250, 3750)]) });
-      for (let i = 0; i < 10; i++) S.chests.push({ id: S.nextId++, rain: id, x: rnd(250, 3750), y: rnd(250, 3750), st: 'open', at: 0 });
+      S.rains.push({ id, at: t, exp: t + 120, decoys: Array.from({ length: 5 }, () => [rnd(250, 3750), rnd(250, 3750)]) });
+      for (let i = 0; i < 5; i++) S.chests.push({ id: S.nextId++, rain: id, x: rnd(250, 3750), y: rnd(250, 3750), st: 'open', at: 0 });
     }
   }
   setInterval(() => { S.fund += 1000; save(); }, 4000);              // simula tareas aprobadas en la web (≈ una lluvia cada 40 s)
