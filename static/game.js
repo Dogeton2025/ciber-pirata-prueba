@@ -1413,15 +1413,10 @@ function updateCamera(dt) {
   G.camera.x += (tx - G.camera.x) * Math.min(1, 5 * dt);
   G.camera.y += (ty - G.camera.y) * Math.min(1, 5 * dt);
 }
-function drawGrid(vw, vh) {
-  ctx.strokeStyle = 'rgba(0,243,255,0.055)';
-  ctx.lineWidth = 1;
-  const x0 = Math.floor(G.camera.x / 150) * 150, y0 = Math.floor(G.camera.y / 150) * 150;
-  ctx.beginPath();
-  for (let x = x0; x < G.camera.x + vw + 150; x += 150) { ctx.moveTo(x, G.camera.y - 10); ctx.lineTo(x, G.camera.y + vh + 10); }
-  for (let y = y0; y < G.camera.y + vh + 150; y += 150) { ctx.moveTo(G.camera.x - 10, y); ctx.lineTo(G.camera.x + vw + 10, y); }
-  ctx.stroke();
-}
+/* Cuadrícula ELIMINADA 2026-12-04 (Bro): no debe haber ninguna referencia
+   de orientación en el mar — el jugador tiene que mirar el minimapa para
+   saber dónde está. Queda solo el degradado de fondo, los brillos de neón,
+   las olas, las corrientes y las motitas. */
 /* Olas en capas (muestra 1 elegida por Bro, 2026-12-04): tres bandas de mar
    que se mueven una sobre otra, solo con relleno translúcido, SIN líneas
    de cresta (Bro: las líneas se veían feas). Solo código, sin texturas.
@@ -1931,7 +1926,6 @@ function render() {
     ctx.fillStyle = rg;
     ctx.fillRect(gl[0] - r, gl[1] - r, r * 2, r * 2);
   }
-  drawGrid(vw, vh);
   drawWaves(vw, vh);
   drawCurrents(vw, vh);
   // Motitas de neón a la deriva
