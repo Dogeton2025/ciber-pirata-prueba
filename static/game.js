@@ -421,9 +421,12 @@ const Sfx = {};
 (function loadSfx() {
   const files = { explosion1: 'explosion1.wav', explosion2: 'explosion2.wav', cartera: 'cartera.wav',
     disparo: 'disparo.wav', disparo2: 'disparo2.wav' };
+  // Volúmenes por sonido: los WAV de disparos y explosiones vienen masterizados muy altos
+  // (media -9 dB, picos a 0 dB), así que van bajos; la cartera es suave (-23 dB) y va alta.
+  const vols = { explosion1: 0.45, explosion2: 0.45, cartera: 0.8, disparo: 0.3, disparo2: 0.3 };
   for (const k in files) {
     const a = new Audio('static/audio/' + files[k]);
-    a.preload = 'auto'; a.volume = 0.8;
+    a.preload = 'auto'; a.volume = (vols[k] !== undefined ? vols[k] : 0.5);
     Sfx[k] = a; Sfx[k + 'Ok'] = true;
     a.addEventListener('error', () => { Sfx[k + 'Ok'] = false; });
   }
