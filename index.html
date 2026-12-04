@@ -75,16 +75,19 @@
 
 <!-- Controles táctiles -->
 <div id="touchUI">
+  <!-- Zona invisible del joystick flotante (móvil): la mitad izquierda
+       de la pantalla es el control; donde cae el dedo nace el origen.
+       Sin círculo ni bolita visibles. -->
+  <div id="joyZone"></div>
   <div id="joystick"><div id="joyKnob"></div></div>
   <button id="fireBtn" class="touch-btn">🔥<br>DISPARAR</button>
   <button id="chestBtn" class="touch-btn">🗝️<br>ABRIR</button>
 </div>
 
-<!-- Botón A TODA VELA: impulso (Shift en PC). Siempre visible: en móvil
-     es táctil y en PC se puede mantener pulsado con el ratón. -->
-<button id="boostBtn" title="Mantén pulsado para ir A TODA VELA (o Shift en PC)">⚡<br>A TODA<br>VELA</button>
+<!-- Botón A TODA VELA eliminado 2026-12-04: ya no hay impulso; la
+     velocidad máxima depende del casco (dañado = más lento). -->
 
-<button id="burnBtn" title="Sacrifica una moneda de la bodega: 1 s a 10 nudos (tecla B)">🔥<br>QUEMAR<br>MONEDA</button>
+<button id="burnBtn" title="Sacrifica una moneda de la bodega: 1 s a 10 nudos (teclas Q o B)">🔥<br>QUEMAR<br>MONEDA</button>
 <div id="engineTag" class="hidden"></div>
 <div id="monsterWarn" class="hidden"></div>
 
@@ -111,9 +114,10 @@
     <h2>MAR DE COMISIONES</h2>
     <p>La interfaz lúdica de <b style="color:#ffd700">PIRATA COIN</b>: las misiones se completan en la página y su 5% cae al Fondo del Mar, que llueve en cofres por todo el mar. Busca cofres, combate barcos rivales y sobrevive 45 segundos con el botín caliente para atracar y cobrar.</p>
     <p class="keys">🖥️ PC: <b>WASD / Flechas</b> mover · <b>Espacio / Clic derecho</b> disparar · <b>E</b> abrir cofre<br>
-    📱 Móvil: joystick virtual + botones DISPARAR y ABRIR<br>
+    📱 Móvil: toca y arrastra en la mitad izquierda de la pantalla para moverte + botones DISPARAR y ABRIR<br>
     🪙 Al llegar el Fondo del Mar a $0.010 llueven 10 cofres reales — ¡cada cofre se lo lleva el primero que llegue!<br>
-    ⚡ <b>Shift</b> o el botón <b>A TODA VELA</b>: impulso para llegar a 5 nudos.<br>
+    🔥 <b>Q</b> o <b>B</b> (o el botón QUEMAR MONEDA): quema una moneda de la bodega para escapar a 10 nudos durante 1 s.<br>
+    🛠️ Con el casco dañado vas más lento: atraca en un puerto para repararlo y volver a ir a tope.<br>
     🗝️ Un cofrecito parpadeante sobre un barco = lleva tesoro en la bodega.<br>
     ⚠️ Si tu botín está caliente (45 s) los puertos te rebotan. ¡Escóndete tras las islas!</p>
     <div id="nameRow">
