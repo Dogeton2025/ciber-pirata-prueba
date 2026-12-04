@@ -9,7 +9,7 @@
   /* Controles táctiles: sin touch-action:none el navegador se queda con
      el gesto (scroll / pull-to-refresh) y corta el joystick al mantenerlo
      pulsado. Por eso el barco se paraba aunque el dedo siguiera puesto. */
-  #joystick, #joyKnob, .touch-btn, #boostBtn, #burnBtn, #audioBox { touch-action:none;
+  #joystick, #joyKnob, .touch-btn, #joyZone, #burnBtn, #audioBox { touch-action:none;
     user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   #joystick { -webkit-tap-highlight-color:transparent; }
   #hudToggleBtn, #fsBtn { background:transparent; border:1px solid rgba(0,243,255,.4); color:#cfefff;
@@ -180,12 +180,19 @@
   #chestBtn { right:108px; bottom:22px; background:radial-gradient(circle at 35% 30%, #c9f7ff, #00c8e0);
     border-color:#9ef2ff; box-shadow:0 0 18px rgba(0,243,255,.6); }
 
-  /* ---- Botón A TODA VELA (impulso) ---- */
-  #boostBtn { position:fixed; right:20px; bottom:196px; z-index:22; width:88px; height:88px; border-radius:50%;
-    font-weight:800; font-size:13px; letter-spacing:1px; line-height:1.25; color:#241500;
-    background:radial-gradient(circle at 35% 30%, #ffe27a, #ff9d00);
-    border:2px solid #ffe27a; box-shadow:0 0 20px rgba(255,180,0,.65); }
-  #boostBtn:active, #boostBtn.boosting { transform:scale(.93); box-shadow:0 0 28px rgba(255,215,0,.95); }
+  /* ---- Joystick flotante invisible (móvil) ----
+     La mitad izquierda de la pantalla es la zona de control: sin
+     círculo ni bolita visibles. Donde cae el dedo nace el origen.
+     z-index 10: POR DEBAJO del HUD (35), el toast (40), la pantalla
+     de inicio (50), los botones táctiles (18-22), la música (22) y
+     el minimapa (15), así que nada de eso queda tapado ni deja de
+     ser clicable. Solo se muestra cuando #touchUI está visible
+     (pantalla estrecha/corta o táctil). */
+  #joyZone { position:fixed; left:0; top:0; width:50vw; height:100dvh; z-index:10;
+    background:transparent; }
+  /* En móvil el joystick redondo visible ya no existe: el control es
+     la zona invisible de la mitad izquierda. */
+  body.touch #joystick { display:none; }
 
   /* ---- Velocímetro en nudos (HUD) ---- */
   .speed-val { font-size:26px; color:#00f3ff; text-shadow:0 0 14px rgba(0,243,255,.9); }
@@ -253,7 +260,6 @@
     #introCard h1 { font-size:22px; }
     .speed-val { font-size:18px; }
     #speedSegs .seg { width:14px; }
-    #boostBtn { width:76px; height:76px; bottom:186px; font-size:11px; }
     /* Botones de la derecha también aquí (no solo en max-height):
        en la captura de 776x400 el alto no disparaba el otro bloque
        en su navegador por caché, y QUEMAR MONEDA seguía a 292px.
@@ -261,11 +267,11 @@
        tapan el ▼. Se achican más (52-60px) y bajan su z-index por
        debajo del HUD para que el ▼ / ＋ DATOS sí se pueda oprimir. */
     #burnBtn { bottom:200px !important; right:12px !important; width:52px !important; height:52px !important; font-size:8px !important; z-index:18 !important; }
-    #boostBtn { width:60px !important; height:60px !important; bottom:132px !important; right:12px !important; font-size:10px !important; z-index:18 !important; }
     #fireBtn { width:60px !important; height:60px !important; right:12px !important; bottom:64px !important; z-index:18 !important; }
     #chestBtn { width:60px !important; height:60px !important; right:78px !important; bottom:8px !important; z-index:18 !important; }
-    #joystick { width:132px; height:132px; left:14px; bottom:16px; }
-    #joyKnob { width:48px; height:48px; left:42px; top:42px; }
+    /* Joystick redondo visible eliminado en móvil: el control es la
+       zona invisible de la mitad izquierda (#joyZone). */
+    #joystick { display:none !important; }
     #audioBox { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); padding:4px 8px; }
     #audioBox input[type=range] { width:64px; }
     #rainBanner { padding:8px 14px; }
@@ -273,16 +279,20 @@
     #rainBanner .rb-sub { font-size:11px; }
   }
   /* Pantalla corta (apaisada, 400 px de alto como en tu captura):
-     el minimapa se esconde para liberar la esquina, y los botones
-     de la derecha se achican y se apilan sin tocar el HUD. Con el
-     HUD compacto (1 fila, ~60 px) ya no se solapan. */
+     el minimapa YA NO se esconde: queda pequeño (64 px) a la
+     izquierda, encima del joystick invisible, sin tapar los botones
+     de la derecha. Los botones de la derecha se achican y se apilan
+     sin tocar el HUD. Con el HUD compacto (1 fila, ~60 px) ya no
+     se solapan. */
   @media (max-height:560px) {
-    #minimap { display:none !important; }
+    #minimap { display:block !important; width:64px !important; height:64px !important;
+      left:12px !important; bottom:132px !important; right:auto !important; }
     #burnBtn { bottom:200px !important; right:12px !important; width:52px !important; height:52px !important; font-size:8px !important; z-index:18 !important; }
-    #boostBtn { width:60px !important; height:60px !important; bottom:132px !important; right:12px !important; font-size:10px !important; z-index:18 !important; }
     #fireBtn { width:60px !important; height:60px !important; right:12px !important; bottom:64px !important; z-index:18 !important; }
     #chestBtn { width:60px !important; height:60px !important; right:78px !important; bottom:8px !important; z-index:18 !important; }
-    #joystick { width:110px !important; height:110px !important; left:12px !important; bottom:12px !important; }
+    /* Joystick redondo visible eliminado en móvil: el control es la
+       zona invisible de la mitad izquierda (#joyZone). */
+    #joystick { display:none !important; }
     /* FIX 2026-12-04: la bolita NO se movía porque left/top con
        !important en este bloque pisaban el style que pone el JS
        (joyMove) en cada frame. El tamaño sí va con !important, pero

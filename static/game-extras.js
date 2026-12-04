@@ -90,11 +90,14 @@
   }
   window.playerSpeedCap = function (p, dt, active) {
     if (p.burnT > 0) return 500;                                   // 10 nudos mientras dura el sacrificio
+    /* Velocidad según el casco: 250 px/s (5 nudos) a HP lleno, 137.5 px/s
+       (2.75 nudos) con el casco destrozado; factor 0.55 + 0.45 * hp/maxHp. */
+    const top = 250 * (0.55 + 0.45 * clamp(p.hp / p.maxHp, 0, 1));
     const T = tierTime(p);
-    if (T === 0) { p.ramp = 1; return 250; }
+    if (T === 0) { p.ramp = 1; return top; }
     const Teff = p.afterT > 0 ? T / 2 : T;                         // tras quemar una moneda, el motor arranca el doble de rápido
     p.ramp = active ? Math.min(1, (p.ramp || 0) + dt / Teff) : Math.max(0, (p.ramp || 0) - 0.6 * dt);
-    return 250 * (0.2 + 0.8 * p.ramp);
+    return top * (0.2 + 0.8 * p.ramp);
   };
 
   let burnBusy = false, burnCool = 0, lastTier = 0;
@@ -118,7 +121,9 @@
   }
   $('burnBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); burn(); });
   document.addEventListener('keydown', (e) => {
-    if (e.key && e.key.toLowerCase() === 'b' && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) burn();
+    /* Q o B queman una moneda para zafarse del monstruo (y para el
+       impulso de 10 nudos). Mismas guardas para ambas teclas. */
+    if (e.key && (e.key.toLowerCase() === 'b' || e.key.toLowerCase() === 'q') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) burn();
   });
 
   /* ============================================================
@@ -153,7 +158,7 @@
       m.look = p ? Math.atan2(p.y - m.y, p.x - m.x) : 0;
       if (m.state === 'lurk') {
         if (!safe && m.cool <= 0 && d < MON_R) {
-          // Cuanto más cerca y más despacio pasa el barco, más rápido lo agarra. A toda vela y lejos, se libra.
+          // Cuanto más cerca y más despacio pasa el barco, más rápido lo agarra. Rápido y lejos, se libra.
           const prox = Math.pow(1 - d / MON_R, 1.5);
           m.grab += prox * (2.2 - 1.6 * speedFrac) * dt;
         } else m.grab -= 0.6 * dt;
@@ -161,7 +166,7 @@
         if (m.grab >= 1) {
           m.state = 'grip'; m.gripT = MON_GRIP;
           AudioSys.tone(70, 0.9, 'sawtooth', 0.2, 40);
-          toast('🐙 ¡EL MONSTRUO MARINO TE ATRAPÓ! Sacrifica una moneda (B) para zafarte.');
+          toast('🐙 ¡EL MONSTRUO MARINO TE ATRAPÓ! Sacrifica una moneda (Q o B) para zafarte.');
         }
       } else {                                                   // 'grip'
         if (safe) { m.state = 'lurk'; m.grab = 0; continue; }
@@ -173,6 +178,9 @@
         const pull = Math.min(1, 2.2 * dt);
         p.x += (m.x - p.x) * pull * 0.6; p.y += (m.y - p.y) * pull * 0.6;
         p.vx *= Math.pow(0.02, dt); p.vy *= Math.pow(0.02, dt);
+        /* Posición del monstruo que agarra: si te hunde, destroyShip
+           usa G.lastMonsterPos para lanzar las monedas LEJOS de él. */
+        G.lastMonsterPos = { x: m.x, y: m.y };
         m.gripT -= dt; gripping = m;
         if (Math.random() < 0.5) G.particles.push({ x: p.x + rand(-14, 14), y: p.y + rand(-14, 14), vx: rand(-30, 30), vy: rand(-30, 30), life: 0.6, maxLife: 0.6, color: '#ff3cac', size: 3 });
         if (m.gripT <= 0) {
@@ -190,7 +198,7 @@
     if (gripping) {
       const coin = (p.holdMicros | 0) >= 1000;
       w.className = 'grip'; w.textContent = coin
-        ? '🐙 ¡ATRAPADO! Pulsa B / 🔥 y sacrifica una moneda · te hunde en ' + Math.max(0, gripping.gripT).toFixed(1) + ' s'
+        ? '🐙 ¡ATRAPADO! Pulsa Q o B / 🔥 y sacrifica una moneda · te hunde en ' + Math.max(0, gripping.gripT).toFixed(1) + ' s'
         : '🐙 ¡ATRAPADO SIN MONEDAS! Te hunde en ' + Math.max(0, gripping.gripT).toFixed(1) + ' s';
     } else if (maxGrab > 0.2 && !safe) {
       w.className = ''; w.textContent = '⚠ MONSTRUO MARINO CERCA — ¡acelera y aléjate!';
@@ -260,7 +268,7 @@
   const music = new Audio('static/audio/music.mp3');
   music.loop = true; music.preload = 'none';
   music.addEventListener('ended', () => { music.currentTime = 0; music.play().catch(() => {}); });   // bucle de respaldo
-  const bell = new Audio('static/audio/campana.mp3');
+  const bell = new Audio('static/audio/campana.wav');   // el WAV reemplaza al MP3 (el mp3 queda en disco, sin usarse)
   bell.preload = 'auto'; bell.volume = 0.85;
   let musicOn = lsGet('cp_music_on', '1') !== '0';
   let musicVol = Math.min(1, Math.max(0, parseFloat(lsGet('cp_music_vol', '0.35')) || 0));
@@ -372,7 +380,7 @@
       const fixed = p.afterT > 0;
       tag.className = fixed ? 'fixed' : '';
       tag.textContent = fixed ? '🔥 MOTOR EMPUJADO · 0→5 nudos en ' + (tier / 2) + ' s'
-                              : '⚠ CASCO DAÑADO · 0→5 nudos en ' + tier + ' s (quema una moneda con B para acelerar el doble)';
+                              : '⚠ CASCO DAÑADO · 0→5 nudos en ' + tier + ' s (quema una moneda con Q o B para acelerar el doble)';
       if (tier > lastTier) toast('Casco dañado: tu motor tarda ' + tier + ' s en llegar a 5 nudos. Atraca en un puerto para repararlo.');
     } else tag.className = 'hidden';
     lastTier = tier;

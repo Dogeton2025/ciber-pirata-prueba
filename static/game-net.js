@@ -93,7 +93,10 @@
     const p = G.player;
     const amount = p.holdMicros | 0;
     if (amount <= 0) return { ok: false, depositedMicros: 0 };
-    p.holdMicros = 0; AudioSys.dock(); pending++;
+    p.holdMicros = 0;
+    /* Atraque CON recompensa: suena la cartera (WAV); si falla, el dock sintetizado. */
+    if (typeof playSfx === 'function') playSfx('cartera', () => AudioSys.dock()); else AudioSys.dock();
+    pending++;
     post('/api/game/deposit').then((res) => {
       pending--;
       if (res.ok) { if (res.wallet !== undefined) G.walletMicros = res.wallet; }

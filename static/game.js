@@ -37,7 +37,7 @@ const AI_MAX = 7;                        // máximo de rivales IA (escalan con l
 const CHEST_OPEN_RADIUS = 78;    // distancia para abrir un cofre con E / clic / botón táctil
 const PLAYER_RADIUS = 26;
 const CHEST_RADIUS = 20;         // radio visual del cofre flotante
-const CHEST_PICKUP_RADIUS = PLAYER_RADIUS + CHEST_RADIUS + 10; // 56: navegar por encima de un cofre lo recoge solo
+const CHEST_PICKUP_RADIUS = PLAYER_RADIUS + CHEST_RADIUS + 10; // 56: antes la recogida automática de cofres; desde 2026-12-04 los cofres solo se abren con E / ABRIR (se conserva la constante por compatibilidad)
 const SPAWN_SHIELD_SECONDS = 2;  // escudo de invulnerabilidad al reaparecer (anti-campeo)
 
 /* ---- Catálogo REAL de Pirata Coin (precios en micros: 1 micro = $0.000001) ---- */
@@ -335,14 +335,18 @@ function segmentBlocked(x1, y1, x2, y2) {
    (cuánto tarda en perderte al romper la línea de visión) propios.
    El jugador es el referente: velocidad máx. 250, daño 12, casco 100. */
 const PLAYER_MAX_SPEED = 250;
-/* ---- Velocímetro en nudos + impulso + cofrecito de botín (2026-12-03) ----
+/* ---- Velocímetro en nudos + cofrecito de botín (2026-12-03) ----
    1 nudo = 50 px/s, así que 5 nudos = PLAYER_MAX_SPEED (250 px/s).
-   A TODA VELA acelera mucho más rápido hacia el máximo, sin superarlo.
-   Girar fuerte sangra velocidad (el impulso se pierde en las curvas);
+   La velocidad máxima depende del casco (ver hpSpeedFactor).
+   Girar fuerte sangra velocidad (se pierde en las curvas);
    ir recto la conserva. */
 const PX_PER_KNOT = 50;          // px/s por nudo
 const MAX_KNOTS = 5;             // velocidad máxima en nudos
-const BOOST_ACCEL = 700;         // aceleración con A TODA VELA (px/s²), vs 320 normal
+/* IMPULSO ELIMINADO 2026-12-04: ya no hay botón "A TODA VELA" ni
+   Shift para acelerar. En su lugar, la velocidad máxima depende del
+   casco: un barco dañado es más lento y uno sano es más rápido
+   (ver hpSpeedFactor y playerSpeedCap). Girar fuerte sigue sangrando
+   velocidad en las curvas; ir recto la conserva. */
 const TURN_BLEED_REF = 8;        // rad/s de giro que producen el sangrado máximo
 const TURN_BLEED_MAX = 0.55;     // factor de velocidad por segundo a giro máximo
 const LOOT_CHEST_SIZE = 28;      // tamaño del cofrecito parpadeante sobre los barcos
@@ -408,6 +412,34 @@ const AudioSys = {
   dock()    { [392, 523, 659].forEach((f, i) => setTimeout(() => this.tone(f, 0.25, 'sine', 0.1), i * 90)); },
   denied()  { this.tone(160, 0.18, 'square', 0.08, 110); },
 };
+
+/* ---- Sonidos reales (WAV) con respaldo sintetizado (AudioSys) ----
+   Los WAV se cargan con HTMLAudio (preload auto, volumen 0.8). Si un
+   archivo no carga o el navegador bloquea la reproducción, se usa el
+   sonido sintetizado de AudioSys como respaldo. Respeta el mute. */
+const Sfx = {};
+(function loadSfx() {
+  const files = { explosion1: 'explosion1.wav', explosion2: 'explosion2.wav', cartera: 'cartera.wav',
+    disparo: 'disparo.wav', disparo2: 'disparo2.wav' };
+  for (const k in files) {
+    const a = new Audio('static/audio/' + files[k]);
+    a.preload = 'auto'; a.volume = 0.8;
+    Sfx[k] = a; Sfx[k + 'Ok'] = true;
+    a.addEventListener('error', () => { Sfx[k + 'Ok'] = false; });
+  }
+})();
+function playSfx(key, fallback) {
+  const a = Sfx[key];
+  if (a && Sfx[key + 'Ok'] && !AudioSys.muted) {
+    try {
+      a.currentTime = 0;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => { if (fallback) fallback(); });
+      return;
+    } catch (e) { /* cae al sintetizado */ }
+  }
+  if (fallback) fallback();
+}
 
 /* ---- Entidades ---- */
 function makePlayer() {
@@ -525,7 +557,15 @@ function spawnFallingGroup(x, y, realCount, decoysPerReal) {
     }
   }
 }
-function spawnCoin(x, y) { G.coins.push({ x: x + rand(-14, 14), y: y + rand(-14, 14), vx: rand(-40, 40), vy: rand(-40, 40), life: 60 }); }
+/* spawnCoin con velocidad y decaimiento opcionales: las monedas del
+   Kraken (ver destroyShip) nacen con velocidad hacia fuera y un
+   decaimiento lento (0.995) para que se vea la deriva; el resto usa
+   la velocidad aleatoria ±40 y el decaimiento normal (0.98). */
+function spawnCoin(x, y, vx, vy, decay) {
+  G.coins.push({ x: x + rand(-14, 14), y: y + rand(-14, 14),
+    vx: (vx !== undefined ? vx : rand(-40, 40)), vy: (vy !== undefined ? vy : rand(-40, 40)),
+    decay: (decay !== undefined ? decay : 0.98), life: 60 });
+}
 function burst(x, y, color, n, speed, life) {
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU), s = rand(speed * 0.3, speed);
@@ -662,13 +702,43 @@ joyEl.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false
 joyEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 document.getElementById('fireBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); fireBolt(G.player, null, null); });
 document.getElementById('chestBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tryOpenChest(G.player); });
-/* Botón A TODA VELA: mantener pulsado = impulso (lo mismo que Shift en PC) */
-const boostBtnEl = document.getElementById('boostBtn');
-boostBtnEl.addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); boostTouch = true; boostBtnEl.classList.add('boosting'); });
-function boostEnd() { boostTouch = false; boostBtnEl.classList.remove('boosting'); }
-boostBtnEl.addEventListener('pointerup', boostEnd);
-boostBtnEl.addEventListener('pointercancel', boostEnd);
-boostBtnEl.addEventListener('pointerleave', boostEnd);
+/* Joystick flotante invisible (móvil): la mitad izquierda de la
+   pantalla es la zona de control. No hay círculo ni bolita visibles:
+   donde cae el dedo nace el origen y arrastrar desde ahí marca la
+   dirección (vector desde el origen, limitado a ~60 px de radio);
+   al soltar, el barco se para. Reutiliza joy.dx/joy.dy, el mismo
+   camino que usaba el joystick visible. El HUD, la música y la
+   pantalla de inicio están por encima de la zona (z-index mayor),
+   así que siguen siendo clicables. */
+const joyZoneEl = document.getElementById('joyZone');
+let joyZoneId = null, joyOrigin = null;
+const JOY_FLOAT_R = 60; // radio del joystick flotante, en px de pantalla
+function joyZoneMove(e) {
+  let dx = (e.clientX - joyOrigin.x) / JOY_FLOAT_R, dy = (e.clientY - joyOrigin.y) / JOY_FLOAT_R;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len > 1) { dx /= len; dy /= len; }
+  if (len < 0.12) { dx = 0; dy = 0; } // zona muerta pequeña: evita derivar solo
+  joy.dx = dx; joy.dy = dy;
+}
+function joyZoneEnd(e) {
+  if (e && e.pointerId !== undefined && e.pointerId !== joyZoneId) return;
+  joy.active = false; joy.dx = 0; joy.dy = 0; joyZoneId = null; joyOrigin = null;
+}
+if (joyZoneEl) {
+  joyZoneEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    joyZoneId = e.pointerId; joyOrigin = { x: e.clientX, y: e.clientY }; joy.active = true;
+    try { joyZoneEl.setPointerCapture(e.pointerId); } catch (err) { /* sin captura: el move sigue llegando mientras el dedo está dentro */ }
+    joyZoneMove(e); AudioSys.init();
+  });
+  joyZoneEl.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joyZoneId) { e.preventDefault(); joyZoneMove(e); } });
+  joyZoneEl.addEventListener('pointerup', joyZoneEnd);
+  joyZoneEl.addEventListener('pointercancel', joyZoneEnd);
+  joyZoneEl.addEventListener('lostpointercapture', () => { if (joy.active) joyZoneEnd({ pointerId: joyZoneId }); });
+  joyZoneEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  joyZoneEl.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  joyZoneEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+}
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
 
 /* ---- Pantalla completa en móvil + HUD compacto ----
@@ -845,9 +915,25 @@ const PlatformAPI = {
     burst(ship.x, ship.y, '#ff9d00', 40, 260, 1.0);
     burst(ship.x, ship.y, '#ff2a6d', 24, 200, 0.8);
     G.ripples.push({ x: ship.x, y: ship.y, r: 10, maxR: 130, life: 0.8 });
-    AudioSys.boom();
+    /* Explosión real: el barco del usuario suena distinto al de la IA. */
+    playSfx(ship.kind === 'player' ? 'explosion1' : 'explosion2', () => AudioSys.boom());
     const dropped = ship.holdMicros | 0;
-    for (let i = 0; i < dropped / 1000; i++) spawnCoin(ship.x, ship.y);  // 1 moneda = $0.001 = 1000 micros
+    if (ship._monsterKill && G.lastMonsterPos) {
+      /* DERIVA DEL KRAKEN: el monstruo hundió el barco y las monedas
+         salen disparadas LEJOS de él (200-300 px/s, con un poco de
+         dispersión angular) y con decaimiento lento, para que se vea
+         cómo se alejan flotando del Kraken en vez de quedarse quietas. */
+      const mx = G.lastMonsterPos.x, my = G.lastMonsterPos.y;
+      let dx = ship.x - mx, dy = ship.y - my;
+      const dl = Math.sqrt(dx * dx + dy * dy);
+      const baseAng = dl > 1 ? Math.atan2(dy, dx) : rand(0, TAU);
+      for (let i = 0; i < dropped / 1000; i++) {
+        const a = baseAng + rand(-0.25, 0.25), sp = rand(200, 300);
+        spawnCoin(ship.x, ship.y, Math.cos(a) * sp, Math.sin(a) * sp, 0.995);
+      }
+    } else {
+      for (let i = 0; i < dropped / 1000; i++) spawnCoin(ship.x, ship.y);  // 1 moneda = $0.001 = 1000 micros
+    }
     ship.holdMicros = 0; ship.hotLoot = 0; ship.hp = 0;
     ship.respawnT = 3;
     if (ship.kind === 'player') {
@@ -870,7 +956,8 @@ const PlatformAPI = {
     if (amount <= 0) return { ok: false, depositedMicros: 0 };
     G.walletMicros += amount;
     p.holdMicros = 0;
-    AudioSys.dock();
+    /* Atraque CON recompensa: suena la cartera (WAV); si falla, el dock sintetizado. */
+    playSfx('cartera', () => AudioSys.dock());
     return { ok: true, depositedMicros: amount, walletMicros: G.walletMicros };
   },
 
@@ -900,7 +987,8 @@ function fireBolt(ship, tx, ty) {
   const bx = ship.x + Math.cos(ang) * 34, by = ship.y + Math.sin(ang) * 34;
   G.bolts.push({ x: bx, y: by, vx: Math.cos(ang) * 540, vy: Math.sin(ang) * 540,
     life: 0.9, from: ship.kind, dmg: ship.dmg || 10 });
-  AudioSys.shoot();
+  /* Disparo real: el jugador suena distinto a la IA. */
+  playSfx(ship.kind === 'player' ? 'disparo2' : 'disparo', () => AudioSys.shoot());
 }
 /* Intentar abrir el cofre más cercano */
 function tryOpenChest(ship) {
@@ -941,9 +1029,11 @@ function steerShip(ship, tx, ty, dt, maxSpeed, accel) {
   const sp = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
   if (sp > maxSpeed) { ship.vx *= maxSpeed / sp; ship.vy *= maxSpeed / sp; }
 }
-/* ---- Impulso (A TODA VELA) + velocímetro en nudos ---- */
-let boostTouch = false; // el botón táctil "A TODA VELA" está pulsado
-function isBoosting() { return !!(keys['shift'] || boostTouch); } // Shift en PC o botón en pantalla
+/* ---- Velocímetro en nudos + velocidad según el casco ---- */
+/* Factor de velocidad máxima según el casco: 1.00 a HP lleno, 0.55 con
+   el casco destrozado. Un barco dañado es más lento; al reparar en el
+   puerto vuelve a ir a tope. */
+function hpSpeedFactor(ship) { return 0.55 + 0.45 * clamp((ship.hp || 0) / (ship.maxHp || 1), 0, 1); }
 /* Factor de velocidad que queda tras girar a turnRate rad/s durante dt:
    1 = sin sangrado (recto o giro suave), TURN_BLEED_MAX = sangrado máximo. */
 function turnBleedFactor(turnRate, dt) {
@@ -987,9 +1077,9 @@ function updatePlayer(dt) {
   if (ix || iy) p.moveTarget = null; // el teclado manda sobre el clic
   if (joy.active) { ix = joy.dx; iy = joy.dy; p.moveTarget = null; }
 
-  // Impulso: A TODA VELA (Shift o botón) acelera mucho más rápido hacia el
-  // máximo; la velocidad tope sigue siendo 5 nudos (250 px/s).
-  const boosting = isBoosting();
+  // Sin impulso: la aceleración es siempre 320 y la velocidad máxima
+  // depende del casco (ver hpSpeedFactor / playerSpeedCap): dañado
+  // vas más lento, sano vas a tope (5 nudos).
   if (ix || iy) {
     const len = Math.sqrt(ix * ix + iy * iy) || 1;
     const desired = Math.atan2(iy / len, ix / len);
@@ -1001,14 +1091,14 @@ function updatePlayer(dt) {
     const turnRate = Math.abs(angDiff(prevAngle, p.angle)) / Math.max(dt, 1e-4);
     const bf = turnBleedFactor(turnRate, dt);
     if (bf < 1) { p.vx *= bf; p.vy *= bf; }
-    const accel = boosting ? BOOST_ACCEL : 320;
+    const accel = 320;
     p.vx += Math.cos(p.angle) * accel * dt;
     p.vy += Math.sin(p.angle) * accel * dt;
   } else if (p.moveTarget) {
     const d = dist(p.x, p.y, p.moveTarget.x, p.moveTarget.y);
     if (d > 24) {
       const prevAngle = p.angle;
-      steerShip(p, p.moveTarget.x, p.moveTarget.y, dt, boosting ? 250 : 240, boosting ? BOOST_ACCEL : 300);
+      steerShip(p, p.moveTarget.x, p.moveTarget.y, dt, 240, 300);
       const turnRate = Math.abs(angDiff(prevAngle, p.angle)) / Math.max(dt, 1e-4);
       const bf = turnBleedFactor(turnRate, dt);
       if (bf < 1) { p.vx *= bf; p.vy *= bf; }
@@ -1020,18 +1110,19 @@ function updatePlayer(dt) {
   // Fricción del agua
   p.vx *= Math.pow(0.35, dt); p.vy *= Math.pow(0.35, dt);
   const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
-  // Tope de velocidad: 5 nudos (250 px/s); con el casco dañado el motor tarda más en llegar (ver playerSpeedCap)
-  const capNow = (typeof playerSpeedCap === 'function') ? playerSpeedCap(p, dt, !!(ix || iy || p.moveTarget)) : 250;
+  // Tope de velocidad: 5 nudos (250 px/s) a casco sano, menos si está
+  // dañado (ver playerSpeedCap / hpSpeedFactor); quemar una moneda
+  // sigue dando 10 nudos (500 px/s) durante 1 s.
+  const capNow = (typeof playerSpeedCap === 'function') ? playerSpeedCap(p, dt, !!(ix || iy || p.moveTarget)) : 250 * hpSpeedFactor(p);
   if (sp > capNow) { const k = Math.max(capNow / sp, Math.pow(0.25, dt)); p.vx *= k; p.vy *= k; }
   p.x += p.vx * dt; p.y += p.vy * dt;
   collideIslands(p);
   collidePorts(p); // la roca del puerto bloquea; por la entrada se pasa
 
-  // Recogida automática: navegar por encima de un cofre lo abre solo
-  // (Bro lo pidió: pasar por encima debe recoger el tesoro, sin pulsar E;
-  // E / clic / botón táctil siguen funcionando para abrirlo desde más lejos)
-  const nc = nearestChest(p.x, p.y);
-  if (nc.chest && nc.d < CHEST_PICKUP_RADIUS) PlatformAPI.openChest(nc.chest.id, p);
+  // Cofres: SOLO con E (o el botón ABRIR). Pasar por encima ya NO los
+  // abre solos (quitado 2026-12-04); los enemigos sí siguen abriéndolos
+  // al acercarse (ver updateEnemy). Las monedas sueltas del mar se
+  // siguen recogiendo solas al navegar por encima (ver updateChestsCoins).
 
   // Disparo continuo con Espacio o clic derecho
   if (keys[' '] || mouse.right) fireBolt(p, mouse.right ? mouse.wx : null, mouse.right ? mouse.wy : null);
@@ -1234,7 +1325,7 @@ function updateChestsCoins(dt) {
         G.coins.splice(i, 1);
       }
     }
-    c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.98; c.vy *= 0.98;
+    c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= (c.decay || 0.98); c.vy *= (c.decay || 0.98);
   }
 }
 function updateStarfall(dt) {
@@ -1910,7 +2001,7 @@ function updateHUD(dt) {
     ps.textContent = G.dockedPort ? '⚓ Atracado: ' + G.dockedPort.name : '⚓ Puerto Abierto';
     ps.classList.remove('hot');
   }
-  // Velocímetro en nudos (1 nudo = 50 px/s; máx 5 nudos) + estado del impulso
+  // Velocímetro en nudos (1 nudo = 50 px/s; máx 5 nudos)
   const knots = playerKnots();
   el('speedVal').textContent = knots.toFixed(1) + ' nudos';
   for (let i = 0; i < 5; i++) {
@@ -1920,7 +2011,6 @@ function updateHUD(dt) {
     seg.classList.toggle('max', on && i === 4);
   }
   el('speedGroup').classList.toggle('fast', knots >= 4);
-  el('boostBtn').classList.toggle('boosting', isBoosting());
 }
 
 /* ---- Retiro y botones del HUD ---- */
@@ -2002,4 +2092,4 @@ function init() {
 init();
 
 /* Para pruebas y para la futura integración: acceso al estado y a la API */
-window.CIBER_PIRATA = { G: G, api: PlatformAPI, fmtMoney: fmtMoney, fmtMoneyFine: fmtMoneyFine, segmentBlocked: segmentBlocked, CATALOG: CATALOG, PORTS: PORTS, WILD: WILD, triggerRain: triggerRain, checkSeaFund: checkSeaFund, triggerSeaFundRain: triggerSeaFundRain, spawnSimPlayer: spawnSimPlayer, simCount: simCount, aiCount: aiCount, targetAI: targetAI, ensureAIScaling: ensureAIScaling, playersInSea: playersInSea, AI_TYPES: AI_TYPES, rivalsLegendHTML: rivalsLegendHTML, tryStartGame: tryStartGame, tryOpenChest: tryOpenChest, pickRespawnPort: pickRespawnPort, CHEST_PICKUP_RADIUS: CHEST_PICKUP_RADIUS, PLAYER_RADIUS: PLAYER_RADIUS, SPAWN_SHIELD_SECONDS: SPAWN_SHIELD_SECONDS, PLAYER_MAX_SPEED: PLAYER_MAX_SPEED, WORLD: WORLD, portGapAngle: portGapAngle, PORT_ROT_SPEED: PORT_ROT_SPEED, collidePorts: collidePorts, inPortBay: inPort, portBlocks: portBlocks, ejectThroughGap: ejectThroughGap, buoyPos: buoyPos, shipSpriteKey: shipSpriteKey, spawnChest: spawnChest, spawnCoin: spawnCoin, keys: keys, playerKnots: playerKnots, isBoosting: isBoosting, lootChestVisible: lootChestVisible, lootChestAlpha: lootChestAlpha, turnBleedFactor: turnBleedFactor, PX_PER_KNOT: PX_PER_KNOT, MAX_KNOTS: MAX_KNOTS, BOOST_ACCEL: BOOST_ACCEL, TURN_BLEED_MAX: TURN_BLEED_MAX };
+window.CIBER_PIRATA = { G: G, api: PlatformAPI, fmtMoney: fmtMoney, fmtMoneyFine: fmtMoneyFine, segmentBlocked: segmentBlocked, CATALOG: CATALOG, PORTS: PORTS, WILD: WILD, triggerRain: triggerRain, checkSeaFund: checkSeaFund, triggerSeaFundRain: triggerSeaFundRain, spawnSimPlayer: spawnSimPlayer, simCount: simCount, aiCount: aiCount, targetAI: targetAI, ensureAIScaling: ensureAIScaling, playersInSea: playersInSea, AI_TYPES: AI_TYPES, rivalsLegendHTML: rivalsLegendHTML, tryStartGame: tryStartGame, tryOpenChest: tryOpenChest, pickRespawnPort: pickRespawnPort, CHEST_PICKUP_RADIUS: CHEST_PICKUP_RADIUS, PLAYER_RADIUS: PLAYER_RADIUS, SPAWN_SHIELD_SECONDS: SPAWN_SHIELD_SECONDS, PLAYER_MAX_SPEED: PLAYER_MAX_SPEED, WORLD: WORLD, portGapAngle: portGapAngle, PORT_ROT_SPEED: PORT_ROT_SPEED, collidePorts: collidePorts, inPortBay: inPort, portBlocks: portBlocks, ejectThroughGap: ejectThroughGap, buoyPos: buoyPos, shipSpriteKey: shipSpriteKey, spawnChest: spawnChest, spawnCoin: spawnCoin, keys: keys, playerKnots: playerKnots, hpSpeedFactor: hpSpeedFactor, playSfx: playSfx, lootChestVisible: lootChestVisible, lootChestAlpha: lootChestAlpha, turnBleedFactor: turnBleedFactor, PX_PER_KNOT: PX_PER_KNOT, MAX_KNOTS: MAX_KNOTS, TURN_BLEED_MAX: TURN_BLEED_MAX };
