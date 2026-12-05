@@ -1984,6 +1984,7 @@ function render() {
   drawStarfall();
   if (typeof drawExtraLights === 'function') drawExtraLights();
   drawFloatTexts();
+  if (typeof drawClouds === 'function') drawClouds(); // Nubes densas: tapan barcos/cofres/combates, nunca las etiquetas
   drawPortLabels(); // ÚLTIMO: nada del mundo (anillos del Kraken, neón de islas, barcos) tapa las etiquetas
   ctx.restore();
   drawMinimap();
@@ -2002,6 +2003,7 @@ function drawMinimap() {
     mmCtx.strokeStyle = '#00f3ff'; mmCtx.lineWidth = 1.5;
     mmCtx.beginPath(); mmCtx.arc(p.x * S, p.y * S, Math.max(5, p.outerR * S), gap + p.gapHalf, gap - p.gapHalf + TAU); mmCtx.stroke();
   }
+  if (window.CIBER_NUBES) { mmCtx.fillStyle = 'rgba(215,228,255,0.2)'; for (const c of window.CIBER_NUBES) { mmCtx.beginPath(); mmCtx.arc(c.x * S, c.y * S, c.r * S * 0.9, 0, TAU); mmCtx.fill(); } }
   mmCtx.fillStyle = 'rgba(181,55,242,0.9)';
   for (const isl of WILD) { mmCtx.beginPath(); mmCtx.arc(isl.x * S, isl.y * S, Math.max(2.5, isl.r * S), 0, TAU); mmCtx.fill(); }
   mmCtx.fillStyle = '#ffd700';
