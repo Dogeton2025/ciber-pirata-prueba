@@ -205,58 +205,160 @@
     } else w.className = 'hidden';
   }
 
+  // ===== KRAKEN: tentáculos + cabeza (versión optimizada) =====
+  // Mismo aspecto que antes, pero sin crear arrays en cada frame, sin crear
+  // gradientes en cada frame, con menos llamadas a stroke() y sin el "retorcido"
+  // que tenía el tentáculo cuando apuntaba casi en horizontal.
+
+  const TENT_SEG = 14;             // segmentos por tentáculo
+  const TENT_BASE_W = 17;          // grosor en la base
+  const TENT_TIP_W = 2.5;          // grosor en la punta
+  const TENT_START = 24;           // distancia de la base al centro de la cabeza
+
+  const KRAKEN_COL = {
+    body: '#3d1a66', muscle: '#5a2a9e', light: 'rgba(200,160,255,0.55)',
+    sucker: '#cbb8e8', suckerEdge: 'rgba(20,5,40,0.6)',
+    head: '#3a1560', headGlow: '#7a4dff', headEdge: '#b07cff',
+    wet: 'rgba(230,210,255,0.5)', wrinkle: 'rgba(15,3,35,0.5)', water: 'rgba(200,220,255,0.16)'
+  };
+
+  // Buffers reutilizables (se llena un tentáculo, se dibuja y se pasa al siguiente)
+  const _N = TENT_SEG + 1;
+  const _px = new Float32Array(_N), _py = new Float32Array(_N);
+  const _lx = new Float32Array(_N), _ly = new Float32Array(_N);
+  const _rx = new Float32Array(_N), _ry = new Float32Array(_N);
+  const _hx = new Float32Array(_N), _hy = new Float32Array(_N);
+
+  const tentW = u => TENT_BASE_W * (1 - u) + TENT_TIP_W;   // grosor total en u (0..1)
+
   function tentacle(m, i, N, t, near) {
-    const base = i / N * TAU + t * 0.18 + m.ph;
+    const base = (i / N) * TAU + t * 0.18 + m.ph;
     const len = 108 + 20 * Math.sin(t * 1.4 + i * 1.7);
-    const pts = [];
-    for (let s = 0; s <= 14; s++) {
-      const u = s / 14;
-      let a = base + Math.sin(t * 2.1 + i * 1.3 + u * 5) * 0.38 * u;
-      if (near > 0) { const diff = angDiff(a, m.look); if (Math.abs(diff) < 1.7) a += diff * Math.min(1, near) * u * 0.55; }   // las más cercanas se estiran hacia el barco
-      const r = 24 + u * len;
-      pts.push([m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, u]);
+    const wob = t * 2.1 + i * 1.3;
+    const lean = near > 0 ? Math.min(1, near) * 0.55 : 0;   // cuánto se estira hacia el barco
+
+    // 1) Curva central
+    for (let s = 0; s < _N; s++) {
+      const u = s / TENT_SEG;
+      let a = base + Math.sin(wob + u * 5) * 0.38 * u;
+      if (lean) {
+        const diff = angDiff(a, m.look);
+        if (Math.abs(diff) < 1.7) a += diff * lean * u;
+      }
+      const r = TENT_START + u * len;
+      _px[s] = m.x + Math.cos(a) * r;
+      _py[s] = m.y + Math.sin(a) * r;
     }
-    // Kraken CON VOLUMEN (Bro, 2026-12-05): el tentáculo ya no es una línea
-    // plana de neón, es un cuerpo con grosor: forma rellena + músculo
-    // central + luz por arriba + ventosas claras por debajo. La curva se
-    // sigue calculando igual en cada frame, así que ondula y se estira
-    // hacia el barco exactamente como antes.
-    const L = [], R = [], H = [];
-    for (let i2 = 0; i2 < pts.length; i2++) {
-      const p = pts[i2];
-      const pn = pts[Math.min(i2 + 1, pts.length - 1)], pp = pts[Math.max(i2 - 1, 0)];
-      let dx = pn[0] - pp[0], dy = pn[1] - pp[1];
-      const mm = Math.hypot(dx, dy) || 1; dx /= mm; dy /= mm;
-      let nx = -dy, ny = dx;
-      if (ny > 0) { nx = -nx; ny = -ny; }   // normal hacia arriba (luz)
-      const w = (17 * (1 - p[2]) + 2.5) / 2;
-      L.push([p[0] + nx * w, p[1] + ny * w]);
-      R.push([p[0] - nx * w, p[1] - ny * w]);
-      H.push([p[0] + nx * w * 0.55, p[1] + ny * w * 0.55]);
+
+    // 2) Bordes del cuerpo. El lado "luz" se decide UNA vez por tentáculo
+    //    (antes se decidía en cada punto y el borde se cruzaba al cambiar de signo).
+    const side = (_px[TENT_SEG] - _px[0]) > 0 ? -1 : 1;
+    for (let s = 0; s < _N; s++) {
+      const p0 = s > 0 ? s - 1 : 0, p1 = s < TENT_SEG ? s + 1 : TENT_SEG;
+      let dx = _px[p1] - _px[p0], dy = _py[p1] - _py[p0];
+      const k = side / (Math.hypot(dx, dy) || 1);
+      const nx = -dy * k, ny = dx * k;
+      const w = tentW(s / TENT_SEG) / 2;
+      _lx[s] = _px[s] + nx * w;        _ly[s] = _py[s] + ny * w;
+      _rx[s] = _px[s] - nx * w;        _ry[s] = _py[s] - ny * w;
+      _hx[s] = _px[s] + nx * w * 0.55; _hy[s] = _py[s] + ny * w * 0.55;
     }
+
+    // 3) Cuerpo relleno
     ctx.beginPath();
-    ctx.moveTo(L[0][0], L[0][1]);
-    for (let a = 1; a < L.length; a++) ctx.lineTo(L[a][0], L[a][1]);
-    for (let b = R.length - 1; b >= 0; b--) ctx.lineTo(R[b][0], R[b][1]);
+    ctx.moveTo(_lx[0], _ly[0]);
+    for (let s = 1; s < _N; s++) ctx.lineTo(_lx[s], _ly[s]);
+    for (let s = _N - 1; s >= 0; s--) ctx.lineTo(_rx[s], _ry[s]);
     ctx.closePath();
-    ctx.fillStyle = '#3d1a66'; ctx.fill();   // cuerpo del tentáculo
+    ctx.fillStyle = KRAKEN_COL.body;
+    ctx.fill();
+
+    // 4) Músculo central (el grosor cambia por tramo, por eso un stroke por tramo)
     ctx.lineCap = 'round';
-    for (let s = 1; s < pts.length; s++) {   // músculo central
-      ctx.lineWidth = (17 * (1 - pts[s][2]) + 2.5) * 0.55;
-      ctx.strokeStyle = '#5a2a9e';
-      ctx.beginPath(); ctx.moveTo(pts[s - 1][0], pts[s - 1][1]); ctx.lineTo(pts[s][0], pts[s][1]); ctx.stroke();
+    ctx.strokeStyle = KRAKEN_COL.muscle;
+    for (let s = 1; s < _N; s++) {
+      ctx.lineWidth = tentW(s / TENT_SEG) * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(_px[s - 1], _py[s - 1]);
+      ctx.lineTo(_px[s], _py[s]);
+      ctx.stroke();
     }
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(200,160,255,0.55)';   // luz por arriba
-    ctx.beginPath(); ctx.moveTo(H[0][0], H[0][1]);
-    for (let c = 1; c < H.length; c++) ctx.lineTo(H[c][0], H[c][1]);
+
+    // 5) Luz por arriba
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = KRAKEN_COL.light;
+    ctx.beginPath();
+    ctx.moveTo(_hx[0], _hy[0]);
+    for (let s = 1; s < _N; s++) ctx.lineTo(_hx[s], _hy[s]);
     ctx.stroke();
-    for (let d = 2; d < pts.length; d += 2) {   // ventosas (siguen la curva)
-      const rr = Math.max(1.6, ((17 * (1 - pts[d][2]) + 2.5) / 2) * 0.34);
-      ctx.fillStyle = '#cbb8e8';
-      ctx.beginPath(); ctx.arc(pts[d][0], pts[d][1], rr, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(20,5,40,0.6)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(pts[d][0], pts[d][1], rr, 0, TAU); ctx.stroke();
+
+    // 6) Ventosas: todas en un solo camino (1 fill + 1 stroke en vez de 2 por ventosa)
+    ctx.beginPath();
+    for (let s = 2; s < _N; s += 2) {
+      const rr = Math.max(1.6, (tentW(s / TENT_SEG) / 2) * 0.34);
+      ctx.moveTo(_px[s] + rr, _py[s]);            // moveTo evita la línea que unía ventosas
+      ctx.arc(_px[s], _py[s], rr, 0, TAU);
     }
+    ctx.fillStyle = KRAKEN_COL.sucker;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = KRAKEN_COL.suckerEdge;
+    ctx.stroke();
+  }
+
+  // ---- Cabeza ----
+  // Los gradientes se crean una sola vez, centrados en (0,0), y se reutilizan
+  // trasladando el contexto a la posición del monstruo.
+  let _headGrad = null, _headGradCtx = null;
+  function headGradients() {
+    if (_headGrad && _headGradCtx === ctx) return _headGrad;
+    const light = ctx.createRadialGradient(-12, -16, 4, -12, -16, 46);
+    light.addColorStop(0, 'rgba(190,150,255,0.45)');
+    light.addColorStop(1, 'rgba(190,150,255,0)');
+    const dark = ctx.createRadialGradient(10, 18, 4, 10, 18, 46);
+    dark.addColorStop(0, 'rgba(8,0,20,0.5)');
+    dark.addColorStop(1, 'rgba(8,0,20,0)');
+    _headGradCtx = ctx;
+    return (_headGrad = { light, dark });
+  }
+
+  function drawKrakenHead(m, t) {
+    const br = 1 + 0.03 * Math.sin(t * 0.8);                 // respiración
+    const hw = 48 + (m.fed > 0 ? 6 : 0), hh = 44, rot = m.look * 0.2;
+    const g = headGradients();
+    const head = () => { ctx.beginPath(); ctx.ellipse(0, 0, hw, hh, rot, 0, TAU); };
+
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.scale(br, br);
+
+    ctx.shadowColor = KRAKEN_COL.headGlow; ctx.shadowBlur = 18;   // el brillo solo en el primer relleno
+    ctx.fillStyle = KRAKEN_COL.head;
+    head(); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = g.light; ctx.fill();                      // luz por arriba (mismo camino)
+    ctx.fillStyle = g.dark;  ctx.fill();                      // sombra por abajo
+
+    ctx.fillStyle = KRAKEN_COL.wet;                           // brillo de mojado
+    ctx.beginPath(); ctx.ellipse(-14, -18, 10, 5, -0.4, 0, TAU); ctx.fill();
+
+    ctx.strokeStyle = KRAKEN_COL.wrinkle; ctx.lineWidth = 2;  // arrugas (un solo stroke)
+    ctx.beginPath();
+    for (let w = 0; w < 3; w++) {
+      const r = 26 + w * 4, cx = -6 + w * 6, cy = -8 + w * 10;
+      ctx.moveTo(cx + Math.cos(0.15 * Math.PI) * r, cy + Math.sin(0.15 * Math.PI) * r);
+      ctx.arc(cx, cy, r, 0.15 * Math.PI, 0.85 * Math.PI);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = KRAKEN_COL.headEdge; ctx.lineWidth = 2; // contorno
+    head(); ctx.stroke();
+    ctx.restore();
+
+    // línea de agua
+    ctx.strokeStyle = KRAKEN_COL.water; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.ellipse(m.x, m.y + 4, 58, 50, 0, 0, TAU); ctx.stroke();
   }
 
   window.drawMonsters = function () {
@@ -272,36 +374,11 @@
       ctx.strokeStyle = 'rgba(255,60,172,' + (0.25 + 0.15 * Math.sin(t * 2 + m.ph)) + ')'; ctx.lineWidth = 2;
       for (let k = 0; k < 2; k++) { const f = (t * 0.5 + k * 0.5 + m.ph) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(m.x, m.y, 50 + f * 90, 0, TAU); ctx.stroke(); }
       ctx.globalAlpha = 1; ctx.lineCap = 'round';
-      // Kraken CON VOLUMEN (Bro, 2026-12-05): tentáculos con cuerpo, luz,
-      // sombra y ventosas; cabeza con respiración, brillo de mojado y
-      // arrugas. La curva se calcula igual, así que sigue ondulando y
-      // estirándose hacia el barco; los ojos quedan igual.
+      // Kraken OPTIMIZADO (Bro, 2026-12-05): mismo aspecto con volumen, pero
+      // sin crear arrays ni gradientes en cada frame y con el lado de la luz
+      // fijo por tentáculo (ya no se retuerce el brillo en horizontal).
       for (let i = 0; i < 8; i++) tentacle(m, i, 8, t, near);
-      // Cabeza con volumen: respira, luz por arriba, sombra por abajo.
-      const br = 1 + 0.03 * Math.sin(t * 0.8);
-      const hw = 48 + (m.fed > 0 ? 6 : 0), hh = 44;
-      ctx.save(); ctx.translate(m.x, m.y); ctx.scale(br, br); ctx.translate(-m.x, -m.y);
-      ctx.shadowColor = '#7a4dff'; ctx.shadowBlur = 18;
-      ctx.fillStyle = '#3a1560';
-      ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.fill();
-      ctx.shadowBlur = 0;
-      const lg = ctx.createRadialGradient(m.x - 12, m.y - 16, 4, m.x - 12, m.y - 16, 46);
-      lg.addColorStop(0, 'rgba(190,150,255,0.45)'); lg.addColorStop(1, 'rgba(190,150,255,0)');
-      ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.fill();
-      const dk = ctx.createRadialGradient(m.x + 10, m.y + 18, 4, m.x + 10, m.y + 18, 46);
-      dk.addColorStop(0, 'rgba(8,0,20,0.5)'); dk.addColorStop(1, 'rgba(8,0,20,0)');
-      ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(230,210,255,0.5)';   // brillo de mojado
-      ctx.beginPath(); ctx.ellipse(m.x - 14, m.y - 18, 10, 5, -0.4, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(15,3,35,0.5)'; ctx.lineWidth = 2;   // arrugas
-      for (let wr = 0; wr < 3; wr++) {
-        ctx.beginPath(); ctx.arc(m.x - 6 + wr * 6, m.y - 8 + wr * 10, 26 + wr * 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      }
-      ctx.lineWidth = 2; ctx.strokeStyle = '#b07cff';
-      ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.stroke();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(200,220,255,0.16)'; ctx.lineWidth = 7;   // línea de agua
-      ctx.beginPath(); ctx.ellipse(m.x, m.y + 4, 58, 50, 0, 0, TAU); ctx.stroke();
+      drawKrakenHead(m, t);
       const eyeCol = near > 0.5 ? '#ff2a3c' : '#b7ff3c';                        // ojos: verdes, rojos si va a atrapar
       const blink = (Math.sin(t * 0.9 + m.ph * 3) > 0.96) ? 0.15 : 1;
       for (const sx of [-1, 1]) {
