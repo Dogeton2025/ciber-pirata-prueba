@@ -361,6 +361,87 @@
     ctx.beginPath(); ctx.ellipse(m.x, m.y + 4, 58, 50, 0, 0, TAU); ctx.stroke();
   }
 
+  /* ============================================================
+     NUBES DENSAS (Bro, 2026-12-05)
+     Manchas espesas ancladas al MUNDO que cruzan el mapa y tapan lo que
+     hay debajo (barcos, cofres, combates). Solo 3, bien separadas.
+     Mejoras sobre la primera versión:
+       · cada nube se pinta UNA vez en un sprite y luego solo se estampa
+         (antes eran 5 degradados nuevos por nube y por frame);
+       · forma irregular, distinta en cada nube, con sombreado suave;
+       · aparecen y se van con fundido (antes saltaban de golpe);
+       · no nacen encima del jugador y no se dibujan si están fuera de pantalla;
+       · el minimapa las marca con un círculo tenue para poder esquivarlas.
+     ============================================================ */
+  const NUBE_COUNT = 3;          // pocas nubes
+  const NUBE_MIN_SEP = 1400;     // distancia mínima entre centros
+  const NUBE_MIN_PLAYER = 700;   // no nacen encima del jugador
+  const NUBE_Q = 0.5;            // el sprite se pinta a media resolución (es difuso)
+  const nubes = window.CIBER_NUBES = [];
+  let nubeT = 0;
+
+  function makeNubeSprite(c) {
+    // Aleatorio con semilla: la forma es fija mientras vive la nube.
+    let s = Math.floor(c.seed * 1e4) % 2147483647 || 1;
+    const rnd = () => (s = s * 48271 % 2147483647) / 2147483647;
+    const half = Math.ceil(c.r * 1.75), px = Math.ceil(half * 2 * NUBE_Q);
+    const cv = document.createElement('canvas'); cv.width = cv.height = px;
+    const g2 = cv.getContext('2d');
+    g2.scale(px / (half * 2), px / (half * 2)); g2.translate(half, half);
+    const blobs = 10;
+    for (let i = 0; i < blobs; i++) {
+      const ang = rnd() * TAU, d = c.r * 0.6 * Math.sqrt(rnd());
+      const bx = Math.cos(ang) * d * 1.3, by = Math.sin(ang) * d * 0.8;       // más ancha que alta
+      const rr = c.r * (0.42 + rnd() * 0.3);
+      const k = Math.max(0, Math.min(1, 0.5 + by / (c.r * 1.2)));             // 0 arriba (clara) .. 1 abajo (gris azulada)
+      const col = Math.round(228 - 34 * k) + ',' + Math.round(238 - 30 * k) + ',' + Math.round(255 - 10 * k);
+      const g = g2.createRadialGradient(bx, by, 0, bx, by, rr);
+      g.addColorStop(0, 'rgba(' + col + ',0.42)');
+      g.addColorStop(0.6, 'rgba(' + col + ',0.23)');
+      g.addColorStop(1, 'rgba(' + col + ',0)');
+      g2.fillStyle = g; g2.beginPath(); g2.arc(bx, by, rr, 0, TAU); g2.fill();
+    }
+    c.sprite = cv; c.half = half;
+  }
+
+  function spawnNube(c) {
+    // Zona aleatoria LEJOS de las otras nubes y del jugador (hasta 30 intentos).
+    let x = 0, y = 0;
+    for (let t = 0; t < 30; t++) {
+      x = Math.random() * WORLD; y = Math.random() * WORLD;
+      let ok = !(G.player && Math.hypot(G.player.x - x, G.player.y - y) < NUBE_MIN_PLAYER);
+      for (const o of nubes) {
+        if (!ok) break;
+        if (o !== c && Math.hypot(o.x - x, o.y - y) < NUBE_MIN_SEP) ok = false;
+      }
+      if (ok) break;
+    }
+    c.x = x; c.y = y;
+    c.r = 320 + Math.random() * 200;
+    const a = Math.random() * TAU, sp = 15 + Math.random() * 15;
+    c.vx = Math.cos(a) * sp; c.vy = Math.sin(a) * sp * 0.6;
+    c.seed = Math.random() * 100;
+    c.age = 0;                       // para el fundido de entrada
+    makeNubeSprite(c);
+  }
+
+  window.drawClouds = function () {
+    const t = G.time, dt = Math.min(0.05, Math.max(0, t - nubeT)); nubeT = t;
+    while (nubes.length < NUBE_COUNT) { const c = {}; spawnNube(c); nubes.push(c); }
+    const vw = window.innerWidth, vh = window.innerHeight, cam = G.camera;
+    for (const c of nubes) {
+      c.x += c.vx * dt; c.y += c.vy * dt; c.age += dt;
+      const edge = Math.min(c.x, WORLD - c.x, c.y, WORLD - c.y);               // <0 = fuera del mapa
+      if (edge < -c.r) { spawnNube(c); continue; }
+      const h = c.half * (1 + 0.025 * Math.sin(t * 0.25 + c.seed));            // respira muy despacio
+      if (c.x + h < cam.x || c.x - h > cam.x + vw || c.y + h < cam.y || c.y - h > cam.y + vh) continue;
+      const fade = Math.min(1, c.age / 3, Math.max(0, (edge + c.r) / c.r));    // entra en 3 s, sale al llegar al borde
+      ctx.globalAlpha = Math.min(1, fade * 2.1);                               // 2.1 compensa los 0.42 por mancha: el centro queda ~0.9
+      ctx.drawImage(c.sprite, c.x - h, c.y - h, h * 2, h * 2);
+    }
+    ctx.globalAlpha = 1;
+  };
+
   window.drawMonsters = function () {
     if (!monsters || !G.started) return;
     const t = G.time, vw = window.innerWidth, vh = window.innerHeight, cam = G.camera;
