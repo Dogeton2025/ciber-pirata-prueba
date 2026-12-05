@@ -208,7 +208,6 @@
   function tentacle(m, i, N, t, near) {
     const base = i / N * TAU + t * 0.18 + m.ph;
     const len = 108 + 20 * Math.sin(t * 1.4 + i * 1.7);
-    ctx.beginPath();
     const pts = [];
     for (let s = 0; s <= 14; s++) {
       const u = s / 14;
@@ -217,15 +216,47 @@
       const r = 24 + u * len;
       pts.push([m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, u]);
     }
-    for (let s = 1; s < pts.length; s++) {
-      ctx.lineWidth = 17 * (1 - pts[s][2]) + 2.5;
-      ctx.strokeStyle = s % 2 ? '#6a28b8' : '#5a1fa3';
+    // Kraken CON VOLUMEN (Bro, 2026-12-05): el tentáculo ya no es una línea
+    // plana de neón, es un cuerpo con grosor: forma rellena + músculo
+    // central + luz por arriba + ventosas claras por debajo. La curva se
+    // sigue calculando igual en cada frame, así que ondula y se estira
+    // hacia el barco exactamente como antes.
+    const L = [], R = [], H = [];
+    for (let i2 = 0; i2 < pts.length; i2++) {
+      const p = pts[i2];
+      const pn = pts[Math.min(i2 + 1, pts.length - 1)], pp = pts[Math.max(i2 - 1, 0)];
+      let dx = pn[0] - pp[0], dy = pn[1] - pp[1];
+      const mm = Math.hypot(dx, dy) || 1; dx /= mm; dy /= mm;
+      let nx = -dy, ny = dx;
+      if (ny > 0) { nx = -nx; ny = -ny; }   // normal hacia arriba (luz)
+      const w = (17 * (1 - p[2]) + 2.5) / 2;
+      L.push([p[0] + nx * w, p[1] + ny * w]);
+      R.push([p[0] - nx * w, p[1] - ny * w]);
+      H.push([p[0] + nx * w * 0.55, p[1] + ny * w * 0.55]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(L[0][0], L[0][1]);
+    for (let a = 1; a < L.length; a++) ctx.lineTo(L[a][0], L[a][1]);
+    for (let b = R.length - 1; b >= 0; b--) ctx.lineTo(R[b][0], R[b][1]);
+    ctx.closePath();
+    ctx.fillStyle = '#3d1a66'; ctx.fill();   // cuerpo del tentáculo
+    ctx.lineCap = 'round';
+    for (let s = 1; s < pts.length; s++) {   // músculo central
+      ctx.lineWidth = (17 * (1 - pts[s][2]) + 2.5) * 0.55;
+      ctx.strokeStyle = '#5a2a9e';
       ctx.beginPath(); ctx.moveTo(pts[s - 1][0], pts[s - 1][1]); ctx.lineTo(pts[s][0], pts[s][1]); ctx.stroke();
     }
-    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,60,172,0.9)';          // filo neón de la ventosa
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(200,160,255,0.55)';   // luz por arriba
+    ctx.beginPath(); ctx.moveTo(H[0][0], H[0][1]);
+    for (let c = 1; c < H.length; c++) ctx.lineTo(H[c][0], H[c][1]);
     ctx.stroke();
+    for (let d = 2; d < pts.length; d += 2) {   // ventosas (siguen la curva)
+      const rr = Math.max(1.6, ((17 * (1 - pts[d][2]) + 2.5) / 2) * 0.34);
+      ctx.fillStyle = '#cbb8e8';
+      ctx.beginPath(); ctx.arc(pts[d][0], pts[d][1], rr, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,5,40,0.6)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(pts[d][0], pts[d][1], rr, 0, TAU); ctx.stroke();
+    }
   }
 
   window.drawMonsters = function () {
@@ -241,16 +272,36 @@
       ctx.strokeStyle = 'rgba(255,60,172,' + (0.25 + 0.15 * Math.sin(t * 2 + m.ph)) + ')'; ctx.lineWidth = 2;
       for (let k = 0; k < 2; k++) { const f = (t * 0.5 + k * 0.5 + m.ph) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(m.x, m.y, 50 + f * 90, 0, TAU); ctx.stroke(); }
       ctx.globalAlpha = 1; ctx.lineCap = 'round';
-      // Kraken dibujado con código (la textura se quitó 2026-12-04: Bro dijo
-      // que la imagen fija no se movía como este; los tentáculos ondulan,
-      // se estiran hacia el barco al atrapar, los ojos parpadean y se ponen
-      // rojos).
+      // Kraken CON VOLUMEN (Bro, 2026-12-05): tentáculos con cuerpo, luz,
+      // sombra y ventosas; cabeza con respiración, brillo de mojado y
+      // arrugas. La curva se calcula igual, así que sigue ondulando y
+      // estirándose hacia el barco; los ojos quedan igual.
       for (let i = 0; i < 8; i++) tentacle(m, i, 8, t, near);
-      ctx.shadowColor = '#ff3cac'; ctx.shadowBlur = 22;                        // cabeza
-      const hg = ctx.createRadialGradient(m.x - 10, m.y - 12, 6, m.x, m.y, 50);
-      hg.addColorStop(0, '#5a1a9a'); hg.addColorStop(1, '#14052e');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(m.x, m.y, 48 + (m.fed > 0 ? 6 : 0), 44, m.look * 0.2, 0, TAU); ctx.fill();
-      ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff3cac'; ctx.stroke();
+      // Cabeza con volumen: respira, luz por arriba, sombra por abajo.
+      const br = 1 + 0.03 * Math.sin(t * 0.8);
+      const hw = 48 + (m.fed > 0 ? 6 : 0), hh = 44;
+      ctx.save(); ctx.translate(m.x, m.y); ctx.scale(br, br); ctx.translate(-m.x, -m.y);
+      ctx.shadowColor = '#7a4dff'; ctx.shadowBlur = 18;
+      ctx.fillStyle = '#3a1560';
+      ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0;
+      const lg = ctx.createRadialGradient(m.x - 12, m.y - 16, 4, m.x - 12, m.y - 16, 46);
+      lg.addColorStop(0, 'rgba(190,150,255,0.45)'); lg.addColorStop(1, 'rgba(190,150,255,0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.fill();
+      const dk = ctx.createRadialGradient(m.x + 10, m.y + 18, 4, m.x + 10, m.y + 18, 46);
+      dk.addColorStop(0, 'rgba(8,0,20,0.5)'); dk.addColorStop(1, 'rgba(8,0,20,0)');
+      ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(230,210,255,0.5)';   // brillo de mojado
+      ctx.beginPath(); ctx.ellipse(m.x - 14, m.y - 18, 10, 5, -0.4, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(15,3,35,0.5)'; ctx.lineWidth = 2;   // arrugas
+      for (let wr = 0; wr < 3; wr++) {
+        ctx.beginPath(); ctx.arc(m.x - 6 + wr * 6, m.y - 8 + wr * 10, 26 + wr * 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      }
+      ctx.lineWidth = 2; ctx.strokeStyle = '#b07cff';
+      ctx.beginPath(); ctx.ellipse(m.x, m.y, hw, hh, m.look * 0.2, 0, TAU); ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(200,220,255,0.16)'; ctx.lineWidth = 7;   // línea de agua
+      ctx.beginPath(); ctx.ellipse(m.x, m.y + 4, 58, 50, 0, 0, TAU); ctx.stroke();
       const eyeCol = near > 0.5 ? '#ff2a3c' : '#b7ff3c';                        // ojos: verdes, rojos si va a atrapar
       const blink = (Math.sin(t * 0.9 + m.ph * 3) > 0.96) ? 0.15 : 1;
       for (const sx of [-1, 1]) {
